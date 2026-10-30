@@ -28,10 +28,13 @@ services:
     ports:
       - "8080:80"
     environment:
-      DB_HOST: db
-      DB_NAME: osticket
-      DB_USER: osticket
-      DB_PASSWORD: ${OSTICKET_DB_PASSWORD:-osticket}
+      MYSQL_HOST: db
+      MYSQL_DATABASE: osticket
+      MYSQL_USER: osticket
+      MYSQL_PASSWORD: ${OSTICKET_DB_PASSWORD:-osticket}
+      ADMIN_USERNAME: ostadmin
+      ADMIN_PASSWORD: ${OSTICKET_ADMIN_PASSWORD:-Osticket1!}
+      INSTALL_NAME: Lynx SOC Lab
     volumes:
       - osticket_files:/var/www/html
 

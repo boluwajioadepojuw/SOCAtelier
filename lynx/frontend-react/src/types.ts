@@ -23,6 +23,7 @@ export interface Case {
   blast_radius: BlastRadius
   tactics_seen: string[]
   created_at?: string
+  osticket_ticket_id?: number | string | null
 }
 
 export interface Behavior {

@@ -64,11 +64,17 @@ export default function Investigation() {
   const treeData = treeQuery.data as unknown as ApiTreeData | undefined
   const tactics = [...new Set(selectedCase.tactics_seen || [])]
   const behaviors = behaviorsQuery.data || []
+  // Honest archive state: some Windows cases were sanitized without their
+  // behavior records (datasets/README.md). Say so instead of blank tabs.
+  const archiveEmpty = selectedCase.behavior_count > 0 && behaviors.length === 0
 
   // Timeline dots positioned by actual timestamp delta, not array index.
   // Previously: pct = (i / behaviors.length) * 92 + 3 — evenly spaced regardless of time.
   // Now: pct derived from (ts - minTs) / timeRange — burst activity clusters correctly.
   const tlBehaviors = behaviors.slice(0, 16)
+  const timelineEmptyNote = archiveEmpty
+    ? "The sanitized export for this case kept the summary but no behavior records (see datasets/README.md). The full written investigation lives in investigation-reports/."
+    : null
   const times = tlBehaviors.map(b => new Date(b.timestamp).getTime())
   const minT = times.length > 0 ? Math.min(...times) : 0
   const maxT = times.length > 0 ? Math.max(...times) : 1
@@ -112,39 +118,109 @@ export default function Investigation() {
 
       {/* Case header */}
       <div style={{
-        padding: "9px 14px", background: "var(--bg0)", borderBottom: "1px solid var(--ln)",
-        display: "flex", alignItems: "center", gap: 10, flexShrink: 0,
+        padding: "12px 16px", background: "var(--bg0)", borderBottom: "1px solid var(--ln)",
+        display: "flex", alignItems: "center", gap: 14, flexShrink: 0,
       }}>
         <span style={{
-          fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", padding: "3px 7px",
-          borderRadius: 2, background: "var(--red2)", color: "var(--red)",
-          border: "1px solid var(--red3)", flexShrink: 0,
+          fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", padding: "4px 9px",
+          borderRadius: 3, background: "var(--red2)", color: "var(--red)",
+          border: "1px solid var(--red3)", flexShrink: 0, whiteSpace: "nowrap",
         }}>
           {selectedCase.highest_severity}
         </span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 600, color: "var(--t1)", letterSpacing: "-0.01em", marginBottom: 2 }}>
-            {selectedCase.behavior_count} behaviors · {selectedCase.grouped_by.time_window || "window"}
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 3 }}>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--t1)", letterSpacing: "-0.01em" }}>
+              {selectedCase.case_id}
+            </span>
+            <span style={{ fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)" }}>
+              {selectedCase.behavior_count} behaviors · {selectedCase.grouped_by.time_window || "window"}
+            </span>
+            {archiveEmpty && (
+              <span title="The sanitized export kept the summary but no behavior records"
+                style={{
+                  padding: "1px 6px", borderRadius: 2, fontSize: 8, fontWeight: 700,
+                  fontFamily: "var(--mono)", color: "var(--amb)",
+                  border: "1px dashed var(--amb3)", letterSpacing: "0.05em",
+                }}>PARTIAL ARCHIVE</span>
+            )}
           </div>
-          <div style={{ fontSize: 10, color: "var(--t2)", display: "flex", gap: 6, fontFamily: "var(--mono)" }}>
-            <span>{selectedCase.case_id}</span>
-            <span style={{ color: "var(--t4)" }}>·</span>
-            <span>risk {selectedCase.risk_score.toLocaleString()}</span>
-            <span style={{ color: "var(--t4)" }}>·</span>
-            <span>{selectedCase.grouped_by.shared_host || "desktop-mm1rem9"}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 10, color: "var(--t2)", fontFamily: "var(--mono)" }}>
+              risk <span style={{ color: "var(--t1)", fontWeight: 600 }}>{selectedCase.risk_score.toLocaleString()}</span>
+            </span>
+            <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+            <span style={{ fontSize: 10, color: "var(--t2)", fontFamily: "var(--mono)" }}>
+              {selectedCase.grouped_by.shared_host || "desktop-mm1rem9"}
+            </span>
+            <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+            {selectedCase.osticket_ticket_id != null && (
+              <>
+                <a href={"http://localhost:8080/scp/tickets.php?id=" + selectedCase.osticket_ticket_id}
+                   target="_blank" rel="noreferrer"
+                   style={{
+                     fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
+                     color: "var(--teal)", textDecoration: "none",
+                     border: "1px solid var(--teal3, rgba(32,180,150,0.4))",
+                     borderRadius: 3, padding: "1px 7px", background: "rgba(32,180,150,0.08)",
+                   }}>
+                  osTicket #{selectedCase.osticket_ticket_id} ↗
+                </a>
+                <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+              </>
+            )}
+            <span style={{ display: "flex", gap: 4 }}>
+              {tactics.slice(0, 4).map(t => {
+                const key = (t as string).toLowerCase().slice(0, 4)
+                const col = TACTIC_COLOR[key] || "var(--t3)"
+                return (
+                  <span key={t as string} style={{
+                    fontSize: 8, fontWeight: 600, padding: "2px 7px", borderRadius: 10,
+                    border: `1px solid ${col}55`, background: `${col}12`, color: col,
+                    letterSpacing: "0.05em",
+                  }}>{t as string}</span>
+                )
+              })}
+            </span>
           </div>
         </div>
-        <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
-          {tactics.slice(0, 4).map(t => {
-            const key = (t as string).toLowerCase().slice(0, 4)
-            const col = TACTIC_COLOR[key] || "var(--t3)"
-            return (
-              <span key={t as string} style={{
-                fontSize: 9, padding: "2px 6px", borderRadius: 2,
-                border: `1px solid ${col}44`, background: `${col}14`, color: col,
-              }}>{t as string}</span>
-            )
-          })}
+        <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
+          <button
+            onClick={async () => {
+              try {
+                await fetch("/api/actions", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ action: "ESCALATE", case_id: selectedCase.case_id, behavior_id: null, actor: "analyst", note: "Escalated to L2 from case header" }),
+                })
+                alert("Case escalated to L2 ✓")
+              } catch (e) { alert("Escalate failed: " + e) }
+            }}
+            style={{
+              fontSize: 10, fontWeight: 700, padding: "7px 14px", borderRadius: 4,
+              background: "var(--red2)", color: "var(--red)", border: "1px solid var(--red3)",
+              cursor: "pointer", letterSpacing: "0.04em", whiteSpace: "nowrap",
+            }}
+          >▲ ESCALATE TO L2</button>
+          <button
+            onClick={async () => {
+              const note = window.prompt("Analyst note:")
+              if (!note) return
+              try {
+                await fetch("/api/actions", {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({ action: "NOTE", case_id: selectedCase.case_id, behavior_id: null, actor: "analyst", note }),
+                })
+                alert("Note saved ✓")
+              } catch (e) { alert("Note failed: " + e) }
+            }}
+            style={{
+              fontSize: 10, fontWeight: 700, padding: "7px 14px", borderRadius: 4,
+              background: "var(--amb2)", color: "var(--amb)", border: "1px solid var(--amb3)",
+              cursor: "pointer", letterSpacing: "0.04em", whiteSpace: "nowrap",
+            }}
+          >✎ NOTE</button>
         </div>
       </div>
 

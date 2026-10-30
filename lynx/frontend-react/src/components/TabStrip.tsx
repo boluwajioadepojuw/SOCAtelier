@@ -9,6 +9,7 @@ const TABS: { key: View; label: string }[] = [
   { key: "actions", label: "Action Log" },
   { key: "hunt", label: "Hunt" },
   { key: "coverage", label: "Coverage" },
+  { key: "tickets", label: "Tickets" },
 ]
 
 export default function TabStrip({ showRight, setShowRight }: { showRight: boolean; setShowRight: (v: boolean) => void }) {

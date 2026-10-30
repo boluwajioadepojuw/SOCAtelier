@@ -69,7 +69,7 @@ def fetch_events(timestamp: str, host: str) -> tuple:
 
     # ES query failure propagates up — caller decides how to handle
     resp = es.search(
-        index="logs-winlog.winlog-default",
+        index="logs-winlog.winlog-default,logs-windows.*,logs-endpoint.events.process-default",
         body={
             "size": 200,
             "query": {
@@ -91,6 +91,12 @@ def fetch_events(timestamp: str, host: str) -> tuple:
                 "winlog.event_data.ProcessId",
                 "winlog.event_data.ParentProcessId",
                 "winlog.event_data.ParentImage",
+                "process.executable",
+                "process.command_line",
+                "process.pid",
+                "process.parent.pid",
+                "process.parent.executable",
+                "event.code",
                 "@timestamp"
             ]
         }
@@ -101,6 +107,17 @@ def fetch_events(timestamp: str, host: str) -> tuple:
 # ---------------------------------------------------------------------------
 # Stage 2 — build pid map from raw hits
 # ---------------------------------------------------------------------------
+NOISE_EXES = {
+    "svchost.exe", "vboxservice.exe", "vboxtray.exe", "splunk-admon.exe",
+    "splunk-netmon.exe", "splunk-monitornohandle.exe", "splunk-winevtlog.exe",
+    "splunk-winprintmon.exe", "splunk-powershell.exe", "ngentask.exe",
+    "dxgiadaptercache.exe", "taskhostw.exe", "upfc.exe", "trustedinstaller.exe",
+    "conhost.exe", "dllhost.exe", "searchindexer.exe", "csrss.exe", "smss.exe",
+    "wininit.exe", "winlogon.exe", "lsass.exe", "services.exe", "runtimebroker.exe",
+    "sihost.exe", "taskhost.exe", "ctfmon.exe", "explorer.exe", "dwm.exe",
+    "splunk-regmon.exe", "usoclient.exe", "mousocoreworker.exe",
+    "microsoftedgeupdate.exe", "appidcertstorecheck.exe", "splunk-winevtlog.exe",
+}
 def build_pid_map(hits: list) -> dict:
     """
     Extract fields from each hit. Normalize pid/ppid to str.
@@ -114,7 +131,15 @@ def build_pid_map(hits: list) -> dict:
 
     for hit in hits:
         src = hit.get("_source", {})
-        ed  = src.get("winlog", {}).get("event_data", {})
+        ed  = src.get("winlog", {}).get("event_data", {}) or {}
+        ecs = src.get("process", {}) or {}
+        ed  = {
+            "Image":            ed.get("Image")            or ecs.get("executable", ""),
+            "CommandLine":      ed.get("CommandLine")      or ecs.get("command_line", ""),
+            "ProcessId":        ed.get("ProcessId")        or ecs.get("pid", 0),
+            "ParentProcessId":  ed.get("ParentProcessId")  or (ecs.get("parent") or {}).get("pid", 0),
+            "ParentImage":      ed.get("ParentImage")      or (ecs.get("parent") or {}).get("executable", ""),
+        }
 
         raw_image = ed.get("Image") or "unknown"
         name      = raw_image.split("\\")[-1] if "\\" in raw_image else raw_image
@@ -229,6 +254,46 @@ def build_process_tree(behavior_id: str, timestamp: str, host: str,
 
     # Stage 3
     nodes, edges = link_parent_child(pid_map)
+
+    # keep the interesting processes and their parents/children, drop the rest
+    # otherwise the tree is all svchost and app store noise
+    INTERESTING = {
+        "powershell.exe", "pwsh.exe", "cmd.exe", "wscript.exe", "cscript.exe",
+        "mshta.exe", "regsvr32.exe", "rundll32.exe", "schtasks.exe", "reg.exe",
+        "whoami.exe", "ipconfig.exe", "netstat.exe", "netsh.exe", "wmic.exe",
+        "systeminfo.exe", "hostname.exe", "net.exe", "nbtstat.exe", "arp.exe",
+        "tasklist.exe", "curl.exe", "bitsadmin.exe", "certutil.exe", "sc.exe",
+        "at.exe", "msbuild.exe", "installutil.exe", "bash", "sh", "curl", "wget",
+        "nmap", "python", "python3", "ncat", "nc.exe",
+    }
+    keep = set()
+    children = {}
+    for pid, n in pid_map.items():
+        children.setdefault(n["ppid"], []).append(pid)
+    for pid, n in pid_map.items():
+        if n["name"].lower() not in INTERESTING:
+            continue
+        keep.add(pid)
+        cur = n["ppid"]
+        while cur in pid_map and cur not in keep:
+            keep.add(cur)
+            cur = pid_map[cur]["ppid"]
+        stack = list(children.get(pid, []))
+        while stack:
+            c = stack.pop()
+            if c in keep:
+                continue
+            keep.add(c)
+            stack.extend(children.get(c, []))
+    if keep:
+        nodes = [n for n in nodes if n["id"] in keep]
+        kept_ids = {n["id"] for n in nodes}
+        edges = [e for e in edges if e["source"] in kept_ids and e["target"] in kept_ids]
+        pid_map = {pid: n for pid, n in pid_map.items() if pid in keep}
+    if not nodes:
+        result = dict(EMPTY_TREE)
+        result["window"] = {"start": window_start, "end": window_end}
+        return result
 
     # Stage 4
     root = select_root(nodes, pid_map)
@@ -348,13 +413,29 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
             "cmd":       cmd,
             "ts":        ts_str,
             "ts_dt":     ts_dt,   # internal, stripped before response
-            "ppid":      proc.get("parent.entity_id") or "",
+            "ppid":      (proc.get("parent") or {}).get("entity_id") or "",
         }
 
     if not pid_map:
         result = dict(EMPTY_TREE)
         result["window"] = {"start": window_start, "end": window_end}
         return result
+
+    # The recorder captures each executed command but not the scenario shell
+    # that spawned them. Synthesize a stub for any missing parent so the
+    # father-son chain stays connected instead of showing lone root nodes.
+    for node in list(pid_map.values()):
+        pp = node.get("ppid")
+        if pp and pp not in pid_map:
+            pid_map[pp] = {
+                "id":        pp,
+                "name":      "bash",
+                "full_path": "scenario-shell (parent not captured)",
+                "cmd":       "",
+                "ts":        "",
+                "ts_dt":     datetime.min.replace(tzinfo=timezone.utc),
+                "ppid":      "",
+            }
 
     nodes, edges = link_parent_child(pid_map)
     root = select_root(nodes, pid_map)

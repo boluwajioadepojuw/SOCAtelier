@@ -16,7 +16,7 @@ Design:
     contract case_grouper.py uses for behavior grouping).
 
 Usage:
-    OSTICKET_URL=https://tickets.example.com/api/http.php/tickets.json \
+    OSTICKET_URL=https://tickets.example.com/api/tickets.json \
     OSTICKET_API_KEY=xxxx \
     OSTICKET_DEPT_ID=1 \
     python -m lynx.osticket_bridge            # one pass
@@ -56,7 +56,7 @@ def open_cases_without_ticket(limit=20):
     query = {
         "query": {
             "bool": {
-                "must": [{"term": {"status": "OPEN"}}],
+                "must": [{"term": {"status.keyword": "OPEN"}}],
                 "must_not": [{"exists": {"field": "osticket_ticket_id"}}],
             }
         },
@@ -89,7 +89,7 @@ def ticket_payload(case_id, case):
         "autorespond": "0",
         "source": "API",
         "name": title,
-        "email": "soc@localhost",
+        "email": "soc@example.com",
         "subject": f"[Lynx {case.get('highest_severity', 'MED')}] {title}",
         "phone": "",
         "message": body,
@@ -109,7 +109,7 @@ def export_case(case_id, case):
         "X-API-Key": OSTICKET_API_KEY,
         "Content-Type": "application/json",
     }
-    url = f"{OSTICKET_URL}/api/http.php/tickets.json"
+    url = f"{OSTICKET_URL}/api/tickets.json"
     resp = requests.post(url, headers=headers,
                          data=json.dumps(ticket_payload(case_id, case)),
                          timeout=15)
@@ -118,9 +118,13 @@ def export_case(case_id, case):
               f"{resp.text[:200]}")
         return None
     try:
-        ticket_id = resp.json().get("ticket_id")
+        data = resp.json()
     except ValueError:
-        ticket_id = resp.text.strip()
+        data = None
+    if isinstance(data, dict):
+        ticket_id = data.get("ticket_id")
+    else:
+        ticket_id = data if data is not None else resp.text.strip()
     print(f"[OK] {case_id} -> osTicket ticket #{ticket_id}")
     return ticket_id
 
@@ -135,17 +139,53 @@ def mark_exported(case_id, ticket_id):
     )
 
 
+def sync_closed():
+    """osTicket -> Lynx: mark cases CLOSED when their ticket is closed."""
+    if not OSTICKET_URL or not OSTICKET_API_KEY:
+        return 0
+    headers = {"X-API-Key": OSTICKET_API_KEY}
+    try:
+        resp = requests.get(f"{OSTICKET_URL}/api/tickets.json",
+                            params={"status": "closed"}, headers=headers, timeout=15)
+    except requests.RequestException as exc:
+        print(f"[WARN] close-sync fetch failed: {exc}")
+        return 0
+    try:
+        data = resp.json()
+    except ValueError:
+        return 0
+    tickets = data.get("tickets", data if isinstance(data, list) else [])
+    closed_ids = {str(t.get("number", t)) for t in tickets}
+    if not closed_ids:
+        return 0
+    synced = 0
+    for tid in closed_ids:
+        try:
+            resp2 = es.update_by_query(
+                index=CASES_INDEX,
+                body={"script": {"source": "ctx._source.status = 'CLOSED'"},
+                      "query": {"term": {"osticket_ticket_id.keyword": tid}}},
+                refresh=True)
+            synced += resp2.get("updated", 0)
+        except Exception as exc:
+            print(f"[WARN] close-sync update for #{tid} failed: {exc}")
+    if synced:
+        print(f"[OK] close-sync: {synced} case(s) closed")
+    return synced
+
+
 def run_once():
+    exported = 0
     cases = open_cases_without_ticket()
     if not cases:
         print("[INFO] no OPEN cases without a ticket")
-        return 0
-    exported = 0
-    for case_id, case in cases:
-        ticket_id = export_case(case_id, case)
-        if ticket_id is not None:
-            mark_exported(case_id, ticket_id)
-            exported += 1
+    else:
+        for case_id, case in cases:
+            ticket_id = export_case(case_id, case)
+            if ticket_id is not None:
+                mark_exported(case_id, ticket_id)
+                exported += 1
+    sync_closed()
     return exported
 
 

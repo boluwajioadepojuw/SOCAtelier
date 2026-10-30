@@ -215,13 +215,13 @@ def build_HT01(host=None, hours=24, min_count=2, max_count=5, sort_mode="rare") 
     # Upper bound only applies in rare mode — frequent mode shows everything above min_count
     upper     = f' AND count <= {max_count}' if str(sort_mode).lower() != "frequent" else ""
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "1" '
-        f'| WHERE winlog.event_data.ParentImage IS NOT NULL '
+        f'| WHERE COALESCE(winlog.event_data.ParentImage, process.parent.executable) IS NOT NULL '
         f'| STATS count = COUNT(*) BY '
-        f'    parent = winlog.event_data.ParentImage, '
-        f'    child  = winlog.event_data.Image '
+        f'    parent = COALESCE(winlog.event_data.ParentImage, process.parent.executable), '
+        f'    child  = COALESCE(winlog.event_data.Image, process.executable) '
         f'| WHERE count >= {min_count}{upper} '
         f'| SORT count {sort_dir} '
         f'| LIMIT 100'
@@ -236,18 +236,18 @@ def build_HT02(host=None, hours=24) -> str:
     # Note: *-enc* does not match here (field indexing behavior on this build);
     # *hidden* is the working query.
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "1" '
-        f'| WHERE winlog.event_data.Image LIKE "*powershell.exe" '  # ES|QL LIKE has no literal backslash escape — name match only
+        f'| WHERE COALESCE(winlog.event_data.Image, process.executable) LIKE "*powershell.exe" '  # ES|QL LIKE has no literal backslash escape — name match only
         f'| WHERE '
-        f'    winlog.event_data.CommandLine LIKE "*EncodedCommand*" OR '
-        f'    winlog.event_data.CommandLine LIKE "*hidden*" '
-        f'| KEEP @timestamp, host.name, '
-        f'    winlog.event_data.Image, '
-        f'    winlog.event_data.CommandLine, '
-        f'    winlog.event_data.User, '
-        f'    winlog.event_data.ProcessId '
+        f'    COALESCE(winlog.event_data.CommandLine, process.command_line) LIKE "*EncodedCommand*" OR '
+        f'    COALESCE(winlog.event_data.CommandLine, process.command_line) LIKE "*hidden*" '
+        f'| EVAL image = COALESCE(winlog.event_data.Image, process.executable), '
+        f'    cmd = COALESCE(winlog.event_data.CommandLine, process.command_line), '
+        f'    usr = COALESCE(winlog.event_data.User, user.name), '
+        f'    pid = COALESCE(winlog.event_data.ProcessId, TO_STRING(process.pid)) '
+        f'| KEEP @timestamp, host.name, image, cmd, usr, pid '
         f'| SORT @timestamp DESC '
         f'| LIMIT 200'
     )
@@ -259,22 +259,22 @@ def build_HT03(host=None, hours=24, exclude_local=True) -> str:
     # Exclude RFC-1918 ranges at query level when flag set
     # ES|QL does not support CIDR match natively — filter by known private prefixes
     local_filter = (
-        ' AND NOT winlog.event_data.DestinationIp LIKE "10.*"'
-        ' AND NOT winlog.event_data.DestinationIp LIKE "192.168.*"'
-        ' AND NOT winlog.event_data.DestinationIp LIKE "172.1[6-9].*"'
-        ' AND NOT winlog.event_data.DestinationIp LIKE "172.2[0-9].*"'
-        ' AND NOT winlog.event_data.DestinationIp LIKE "172.3[0-1].*"'
-        ' AND NOT winlog.event_data.DestinationIp LIKE "127.*"'
+        ' AND NOT COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) LIKE "10.*"'
+        ' AND NOT COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) LIKE "192.168.*"'
+        ' AND NOT COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) LIKE "172.1[6-9].*"'
+        ' AND NOT COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) LIKE "172.2[0-9].*"'
+        ' AND NOT COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) LIKE "172.3[0-1].*"'
+        ' AND NOT COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) LIKE "127.*"'
     ) if exclude_local else ""
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "3" '
-        f'| WHERE winlog.event_data.DestinationIp IS NOT NULL{local_filter} '
+        f'| WHERE COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip)) IS NOT NULL{local_filter} '
         f'| STATS '
         f'    connection_count = COUNT(*), '
-        f'    unique_ips       = COUNT_DISTINCT(winlog.event_data.DestinationIp) '
-        f'    BY process = winlog.event_data.Image '
+        f'    unique_ips       = COUNT_DISTINCT(COALESCE(winlog.event_data.DestinationIp, TO_STRING(destination.ip))) '
+        f'    BY process = COALESCE(winlog.event_data.Image, process.executable) '
         f'| SORT connection_count DESC '
         f'| LIMIT 50'
     )
@@ -284,16 +284,16 @@ def build_HT04(host=None, hours=48) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "1" '
-        f'| WHERE winlog.event_data.Image LIKE "*schtasks.exe" '
-        f'| WHERE winlog.event_data.CommandLine LIKE "*create*" '
-        f'| KEEP @timestamp, host.name, '
-        f'    winlog.event_data.CommandLine, '
-        f'    winlog.event_data.User, '
-        f'    winlog.event_data.ParentImage, '
-        f'    winlog.event_data.ProcessId '
+        f'| WHERE COALESCE(winlog.event_data.Image, process.executable) LIKE "*schtasks.exe" '
+        f'| WHERE COALESCE(winlog.event_data.CommandLine, process.command_line) LIKE "*create*" '
+        f'| EVAL cmd = COALESCE(winlog.event_data.CommandLine, process.command_line), '
+        f'    usr = COALESCE(winlog.event_data.User, user.name), '
+        f'    parent = COALESCE(winlog.event_data.ParentImage, process.parent.executable), '
+        f'    pid = COALESCE(winlog.event_data.ProcessId, TO_STRING(process.pid)) '
+        f'| KEEP @timestamp, host.name, cmd, usr, parent, pid '
         f'| SORT @timestamp DESC '
         f'| LIMIT 100'
     )
@@ -306,17 +306,17 @@ def build_HT05(host=None, hours=72) -> str:
     # Use broad *Run* / *RunOnce* match. False positives are low in practice since
     # TargetObject values containing "Run" outside registry path context are rare.
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "13" '
         f'| WHERE '
-        f'    winlog.event_data.TargetObject LIKE "*Run*" OR '
-        f'    winlog.event_data.TargetObject LIKE "*RunOnce*" '
-        f'| KEEP @timestamp, host.name, '
-        f'    winlog.event_data.TargetObject, '
-        f'    winlog.event_data.Details, '
-        f'    winlog.event_data.Image, '
-        f'    winlog.event_data.ProcessId '
+        f'    COALESCE(winlog.event_data.TargetObject, registry.path) LIKE "*Run*" OR '
+        f'    COALESCE(winlog.event_data.TargetObject, registry.path) LIKE "*RunOnce*" '
+        f'| EVAL target = COALESCE(winlog.event_data.TargetObject, registry.path), '
+        f'    details = COALESCE(winlog.event_data.Details, process.command_line), '
+        f'    image = COALESCE(winlog.event_data.Image, process.executable), '
+        f'    pid = COALESCE(winlog.event_data.ProcessId, TO_STRING(process.pid)) '
+        f'| KEEP @timestamp, host.name, target, details, image, pid '
         f'| SORT @timestamp DESC '
         f'| LIMIT 100'
     )
@@ -334,20 +334,20 @@ def build_HT06(host=None, hours=72) -> str:
     ]
     # Build OR chain for LIKE filters — ES|QL has no IN() for LIKE patterns
     tool_filters = " OR ".join(
-        f'winlog.event_data.Image LIKE "{t}" OR winlog.event_data.CommandLine LIKE "{t}"'
+        f'COALESCE(winlog.event_data.Image, process.executable) LIKE "{t}" OR COALESCE(winlog.event_data.CommandLine, process.command_line) LIKE "{t}"'
         for t in cred_tools
     )
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "1" '
         f'| WHERE {tool_filters} '
-        f'| KEEP @timestamp, host.name, '
-        f'    winlog.event_data.Image, '
-        f'    winlog.event_data.CommandLine, '
-        f'    winlog.event_data.User, '
-        f'    winlog.event_data.ParentImage, '
-        f'    winlog.event_data.ProcessId '
+        f'| EVAL image = COALESCE(winlog.event_data.Image, process.executable), '
+        f'    cmd = COALESCE(winlog.event_data.CommandLine, process.command_line), '
+        f'    usr = COALESCE(winlog.event_data.User, user.name), '
+        f'    parent = COALESCE(winlog.event_data.ParentImage, process.parent.executable), '
+        f'    pid = COALESCE(winlog.event_data.ProcessId, TO_STRING(process.pid)) '
+        f'| KEEP @timestamp, host.name, image, cmd, usr, parent, pid '
         f'| SORT @timestamp DESC '
         f'| LIMIT 200'
     )
@@ -357,12 +357,12 @@ def build_HT07(host=None, hours=24, threshold=5) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     return (
-        f'FROM logs-winlog.winlog-default '
+        f'FROM logs-winlog.winlog-default, logs-windows.* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
         f'| WHERE event.code == "1" '
-        f'| WHERE winlog.event_data.ParentImage IS NOT NULL '
+        f'| WHERE COALESCE(winlog.event_data.ParentImage, process.parent.executable) IS NOT NULL '
         f'| STATS child_count = COUNT(*) BY '
-        f'    parent = winlog.event_data.ParentImage '
+        f'    parent = COALESCE(winlog.event_data.ParentImage, process.parent.executable) '
         f'| WHERE child_count >= {threshold} '
         f'| SORT child_count DESC '
         f'| LIMIT 50'
@@ -406,20 +406,20 @@ def build_HT10(host=None, hours=24, exclude_local=True) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     local_filter = (
-        ' AND NOT destination.ip LIKE "10.*"'
-        ' AND NOT destination.ip LIKE "192.168.*"'
-        ' AND NOT destination.ip LIKE "172.1[6-9].*"'
-        ' AND NOT destination.ip LIKE "172.2[0-9].*"'
-        ' AND NOT destination.ip LIKE "172.3[0-1].*"'
-        ' AND NOT destination.ip LIKE "127.*"'
+        ' AND NOT TO_STRING(destination.ip) LIKE "10.*"'
+        ' AND NOT TO_STRING(destination.ip) LIKE "192.168.*"'
+        ' AND NOT TO_STRING(destination.ip) LIKE "172.1[6-9].*"'
+        ' AND NOT TO_STRING(destination.ip) LIKE "172.2[0-9].*"'
+        ' AND NOT TO_STRING(destination.ip) LIKE "172.3[0-1].*"'
+        ' AND NOT TO_STRING(destination.ip) LIKE "127.*"'
     ) if exclude_local else ""
     return (
         f'FROM logs-endpoint.events.network-* '
         f'| WHERE @timestamp >= "{ts}"{hc} '
-        f'| WHERE destination.ip IS NOT NULL{local_filter} '
+        f'| WHERE TO_STRING(destination.ip) IS NOT NULL{local_filter} '
         f'| STATS '
         f'    connection_count = COUNT(*), '
-        f'    unique_ips       = COUNT_DISTINCT(destination.ip) '
+        f'    unique_ips       = COUNT_DISTINCT(TO_STRING(destination.ip)) '
         f'    BY process = process.name '
         f'| SORT connection_count DESC '
         f'| LIMIT 50'

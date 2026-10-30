@@ -620,7 +620,17 @@ last_seen = {1: None, 10: None, 11: None, 13: None}
 def match_profile(profile, src, eid):
     """Return (matched, fire_reasons) for a given profile and event source."""
 
-    ed = src.get("winlog", {}).get("event_data", {})
+    ed = src.get("winlog", {}).get("event_data", {}) or {}
+    # fleet normalizes sysmon to ecs, so fall back to the ecs field names
+    ecs = src.get("process", {})
+    ed = {
+        "Image": ed.get("Image") or ecs.get("executable", ""),
+        "CommandLine": ed.get("CommandLine") or ecs.get("command_line", ""),
+        "ParentImage": ed.get("ParentImage") or (ecs.get("parent") or {}).get("executable", ""),
+        "TargetImage": ed.get("TargetImage") or ecs.get("executable", ""),
+        "TargetFilename": ed.get("TargetFilename") or src.get("file", {}).get("path", ""),
+        "TargetObject": ed.get("TargetObject") or src.get("registry", {}).get("path", ""),
+    }
     image = ed.get("Image", "").lower()
     cmd   = ed.get("CommandLine", "").lower()
 
@@ -691,7 +701,7 @@ def run_detection_for_eid(eid):
     gte = last_seen[eid] if last_seen[eid] else "now-1h"
 
     resp = es.search(
-        index="logs-winlog.winlog-default",
+        index="logs-winlog.winlog-default,logs-windows.*",
         size=200,
         sort=[{"@timestamp": {"order": "asc"}}],
         query={
@@ -795,7 +805,7 @@ def run_detection_for_eid(eid):
 # lynx-behaviors index as the Windows ones, tagged platform=linux.
 # ---------------------------------------------------------------------------
 
-linux_last_seen = {"process": None, "file": None}
+linux_last_seen = {"process": None, "file": None, "syslog": None}
 
 
 def _join_args(args_value) -> str:
@@ -954,12 +964,196 @@ def run_linux_detection_for_index(index, last_key, profiles):
     return len(hits), written
 
 
+def run_windows_endpoint_detection():
+    """Same profiles, but over the elastic defend process events.
+
+    The winlog input can fall behind or miss events. Defend sees the same
+    process starts, so we check that stream too and match against the usual
+    profile fields.
+    """
+    global last_seen
+
+    gte = last_seen[1] if last_seen[1] else "now-1h"
+
+    try:
+        resp = es.search(
+            index="logs-endpoint.events.process-default",
+            size=200,
+            sort=[{"@timestamp": {"order": "asc"}}],
+            query={"bool": {"filter": {"range": {"@timestamp": {"gt": gte}}}}}
+        )
+    except Exception as exc:
+        print(f"[win-endpoint] skip: {exc}")
+        return 0, 0
+
+    hits = resp["hits"]["hits"]
+    written = 0
+
+    for hit in hits:
+        doc_id = hit["_id"]
+        src = hit["_source"]
+        proc = src.get("process") or {}
+        image = proc.get("executable") or proc.get("name") or "unknown"
+        cmd = _join_args(proc.get("args")) or proc.get("command_line") or ""
+        host = (src.get("host") or {}).get("name", "unknown")
+        ts = src.get("@timestamp", "")
+
+        shim = dict(src)
+        shim["winlog"] = {"event_data": {
+            "Image": image,
+            "CommandLine": cmd,
+            "ParentImage": (proc.get("parent") or {}).get("executable", ""),
+            "TargetImage": image,
+            "TargetFilename": (src.get("file") or {}).get("path", ""),
+            "TargetObject": (src.get("registry") or {}).get("path", ""),
+        }}
+
+        matches = []
+        for profile_name, profile in DETECTION_PROFILES.items():
+            matched, reasons = match_profile(profile, shim, 1)
+            if matched:
+                matches.append((profile_name, profile, reasons))
+
+        matches.sort(key=lambda x: x[1].get("priority_score", 0), reverse=True)
+        matches = matches[:MAX_BEHAVIORS_PER_EVENT]
+
+        for profile_name, profile, reasons in matches:
+            technique = profile["technique"]
+            tactic = profile["tactic"]
+            severity = profile.get("severity") or TACTIC_WEIGHTS.get(tactic, {}).get("severity", "LOW")
+            priority = profile.get("priority_score") or TACTIC_WEIGHTS.get(tactic, {}).get("priority_score", 50)
+            confidence = profile.get("confidence", "low")
+            beh_class = profile.get("behavior_class", "unknown")
+
+            behavior_id = f"BEH-{doc_id[:8].upper()}-{profile_name[:8].upper()}"
+            index_id = f"{doc_id}-{profile_name}"
+
+            behavior_doc = {
+                "behavior_id":      behavior_id,
+                "profile":          profile_name,
+                "platform":         "windows",
+                "host":             host,
+                "timestamp":        ts,
+                "detected_at":      datetime.now(timezone.utc).isoformat(),
+                "event_action":     (src.get("event") or {}).get("action", ""),
+                "image":            image,
+                "command_line":     cmd,
+                "tactic":           tactic,
+                "mitre_technique":  technique,
+                "description":      profile.get("description", ""),
+                "severity":         severity,
+                "priority_score":   priority,
+                "confidence":       confidence,
+                "behavior_class":   beh_class,
+                "status":           "NEW",
+                "fire_reasons":     reasons + [f"MITRE {technique} pattern matched"],
+                "source_event_id":  doc_id,
+            }
+
+            try:
+                existing = es.get(index="lynx-behaviors", id=index_id)["_source"]
+                if existing.get("case_id"):
+                    behavior_doc["case_id"] = existing["case_id"]
+            except Exception:
+                pass
+            es.index(index="lynx-behaviors", id=index_id, document=behavior_doc)
+            written += 1
+
+    if hits:
+        last_seen[1] = hits[-1]["_source"]["@timestamp"]
+
+    return len(hits), written
+
+
 def run_linux_detection():
     scanned_p, written_p = run_linux_detection_for_index(
         LINUX_PROCESS_INDEX, "process", LINUX_PROFILES)
     scanned_f, written_f = run_linux_detection_for_index(
         LINUX_FILE_INDEX, "file", LINUX_PROFILES)
-    return scanned_p + scanned_f, written_p + written_f
+    scanned_s, written_s = run_linux_syslog_detection()
+    return scanned_p + scanned_f + scanned_s, written_p + written_f + written_s
+
+
+# ---------------------------------------------------------------------------
+# Linux syslog/auth pass — behavioral signals from the system logs, because
+# the Linux endpoint can emit nothing while still reporting healthy.
+# ---------------------------------------------------------------------------
+LINUX_SYSLOG_PROFILES = {
+    "nmap_scan":          {"pattern": "nmap",        "technique": "T1046",     "tactic": "DISCOVERY",          "severity": "MEDIUM",   "priority_score": 55, "confidence": "high",  "behavior_class": "recon",             "description": "Network Service Scanning via Nmap"},
+    "curl_download":      {"pattern": "curl",        "technique": "T1105",     "tactic": "EXECUTION",          "severity": "MEDIUM",   "priority_score": 60, "confidence": "high",  "behavior_class": "execution",          "description": "Ingress Tool Transfer via Curl"},
+    "wget_download":      {"pattern": "wget",        "technique": "T1105",     "tactic": "EXECUTION",          "severity": "MEDIUM",   "priority_score": 60, "confidence": "high",  "behavior_class": "execution",          "description": "Ingress Tool Transfer via Wget"},
+    "crontab_persist":    {"pattern": "crontab",     "technique": "T1053.003", "tactic": "PERSISTENCE",        "severity": "HIGH",     "priority_score": 80, "confidence": "high",  "behavior_class": "persistence",        "description": "Cron-based Persistence"},
+    "chmod_exec":         {"pattern": "chmod",       "technique": "T1222.002", "tactic": "DEFENSE_EVASION",    "severity": "LOW",      "priority_score": 30, "confidence": "medium","behavior_class": "evasion",            "description": "File Permissions Modification"},
+    "sudo_failure":       {"pattern": "incorrect password", "technique": "T1110.001", "tactic": "CREDENTIAL_ACCESS", "severity": "MEDIUM", "priority_score": 65, "confidence": "high",  "behavior_class": "credential_access", "description": "Brute Force Password Attempt"},
+    "shadow_access":      {"pattern": "/etc/shadow", "technique": "T1003.008", "tactic": "CREDENTIAL_ACCESS",  "severity": "CRITICAL", "priority_score": 95, "confidence": "high",  "behavior_class": "credential_access",  "description": "Shadow File Access Attempt"},
+    "history_clear":      {"pattern": "history -c",  "technique": "T1070.003", "tactic": "DEFENSE_EVASION",    "severity": "MEDIUM",   "priority_score": 70, "confidence": "medium","behavior_class": "evasion",            "description": "Command History Clearing"},
+    "base64_decode":      {"pattern": "base64 -d",   "technique": "T1027",     "tactic": "DEFENSE_EVASION",    "severity": "MEDIUM",   "priority_score": 60, "confidence": "medium","behavior_class": "evasion",            "description": "Base64 Decoding in Shell"},
+    "dev_tcp_sweep":      {"pattern": "dev/tcp",     "technique": "T1046",     "tactic": "DISCOVERY",          "severity": "MEDIUM",   "priority_score": 55, "confidence": "medium","behavior_class": "recon",              "description": "Port Sweep via /dev/tcp"},
+}
+
+
+def run_linux_syslog_detection():
+    global linux_last_seen
+
+    gte = linux_last_seen.get("syslog") or "now-1h"
+    try:
+        resp = es.search(
+            index="logs-system.syslog-default,logs-system.auth-default",
+            size=500,
+            sort=[{"@timestamp": {"order": "asc"}}],
+            query={"bool": {"filter": {"range": {"@timestamp": {"gt": gte}}}}},
+            _source=["@timestamp", "host", "message", "process.name"]
+        )
+    except Exception as exc:
+        print(f"[linux-syslog] skip: {exc}")
+        return 0, 0
+
+    hits = resp["hits"]["hits"]
+    written = 0
+    for hit in hits:
+        doc_id = hit["_id"]
+        src = hit["_source"]
+        message = str(src.get("message", ""))
+        host = (src.get("host") or {}).get("name", "unknown")
+        ts = src.get("@timestamp", "")
+        for name, profile in LINUX_SYSLOG_PROFILES.items():
+            if profile["pattern"] not in message:
+                continue
+            index_id = f"{doc_id}-{name}"
+            behavior_doc = {
+                "behavior_id":      f"BEH-{doc_id[:8].upper()}-{name[:8].upper()}",
+                "profile":          name,
+                "platform":         "linux",
+                "host":             host,
+                "timestamp":        ts,
+                "detected_at":      datetime.now(timezone.utc).isoformat(),
+                "event_action":     "syslog",
+                "image":            profile["pattern"],
+                "command_line":     message[:400],
+                "tactic":           profile["tactic"],
+                "mitre_technique":  profile["technique"],
+                "description":      profile["description"],
+                "severity":         profile["severity"],
+                "priority_score":   profile["priority_score"],
+                "confidence":       profile["confidence"],
+                "behavior_class":   profile["behavior_class"],
+                "status":           "NEW",
+                "fire_reasons":     [f"syslog pattern: {profile['pattern']}"],
+                "source_event_id":  doc_id,
+            }
+            try:
+                existing = es.get(index="lynx-behaviors", id=index_id)["_source"]
+                if existing.get("case_id"):
+                    behavior_doc["case_id"] = existing["case_id"]
+            except Exception:
+                pass
+            es.index(index="lynx-behaviors", id=index_id, document=behavior_doc)
+            written += 1
+
+    if hits:
+        linux_last_seen["syslog"] = hits[-1]["_source"]["@timestamp"]
+
+    return len(hits), written
 
 
 def run_detection():
@@ -973,6 +1167,10 @@ def run_detection():
     scanned_linux, written_linux = run_linux_detection()
     total_scanned += scanned_linux
     total_written += written_linux
+
+    scanned_win_ep, written_win_ep = run_windows_endpoint_detection()
+    total_scanned += scanned_win_ep
+    total_written += written_win_ep
 
     print(
         f"[{datetime.now(timezone.utc).isoformat()}] "

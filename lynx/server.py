@@ -26,7 +26,7 @@ Run:
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from elasticsearch import Elasticsearch
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 
 ES_URL  = os.environ.get("ES_URL",  "http://localhost:9200")
@@ -64,7 +64,8 @@ async def get_cases():
                 "_source": [
                     "case_id", "status", "behavior_count",
                     "grouped_by", "blast_radius", "highest_severity", "severity",
-                    "tactics_seen", "risk_score", "case_summary", "created_at"
+                    "tactics_seen", "risk_score", "case_summary", "created_at",
+                    "osticket_ticket_id"
                 ]
             }
         )
@@ -411,9 +412,10 @@ async def get_network_context(behavior_id: str):
         raise HTTPException(status_code=422, detail=f"Could not parse behavior timestamp: {str(e)}")
 
     # Step 3: query Suricata data from filebeat-*
-    # Use Suricata `timestamp` field (real event time), NOT `@timestamp` (Filebeat ingest time)
-    # Both top-level and flow.* IPs required — some events only have context inside flow
-    VICTIM_IP = "10.77.20.10"
+    # use the suricata timestamp field (event time), not the ingest time
+    # more than one lab network over time, so this is a list
+    VICTIM_IPS = [ip.strip() for ip in os.environ.get(
+        "VICTIM_IP", "10.77.20.10,192.168.56.101").split(",") if ip.strip()]
 
     if platform == "linux":
         try:
@@ -441,6 +443,8 @@ async def get_network_context(behavior_id: str):
             dest = s.get("destination", {}) or {}
             source = s.get("source", {}) or {}
             destip = dest.get("ip", "0.0.0.0")
+            if destip in ("0.0.0.0", "127.0.0.1", "::1"):
+                continue  # loopback is not ndr evidence
             if destip:
                 unique_ips.add(destip)
             network_events.append({
@@ -453,10 +457,59 @@ async def get_network_context(behavior_id: str):
                 "proto": "TCP",
                 "process_name": (s.get("process") or {}).get("name", ""),
             })
-        return {"ok": True, "has_network_data": bool(network_events),
+        # also check suricata for the linux vm, it has its own ip on the lab net
+        try:
+            lin_ndr = es.search(
+                index="filebeat-*",
+                body={
+                    "size": 200,
+                    "track_total_hits": True,
+                    "query": {
+                        "bool": {
+                            "should": [
+                                {"term": {"src_ip.keyword": "192.168.56.102"}},
+                                {"term": {"dest_ip.keyword": "192.168.56.102"}},
+                                {"term": {"flow.src_ip.keyword": "192.168.56.102"}},
+                                {"term": {"flow.dest_ip.keyword": "192.168.56.102"}}
+                            ],
+                            "minimum_should_match": 1,
+                            "filter": [{"range": {"timestamp": {"gte": start_ts, "lte": end_ts}}}]
+                        }
+                    },
+                    "sort": [{"timestamp": {"order": "asc"}}],
+                    "_source": ["timestamp", "event_type", "src_ip", "dest_ip", "src_port", "dest_port",
+                                "alert.signature", "alert.signature_id", "alert.severity", "alert.category",
+                                "http.url", "http.method", "http.status", "http.hostname"]
+                }
+            )
+            for h in lin_ndr["hits"]["hits"]:
+                s = h["_source"]
+                if s.get("event_type") == "alert":
+                    alerts.append({
+                        "timestamp": s.get("timestamp"),
+                        "signature": (s.get("alert") or {}).get("signature", ""),
+                        "signature_id": (s.get("alert") or {}).get("signature_id"),
+                        "severity": (s.get("alert") or {}).get("severity"),
+                        "src_ip": s.get("src_ip"),
+                        "dest_ip": s.get("dest_ip"),
+                        "dest_port": s.get("dest_port"),
+                    })
+                elif s.get("event_type") == "http":
+                    network_events.append({
+                        "timestamp": s.get("timestamp"),
+                        "event_type": "http",
+                        "src_ip": s.get("src_ip"),
+                        "dest_ip": s.get("dest_ip"),
+                        "src_port": s.get("src_port"),
+                        "dest_port": s.get("dest_port"),
+                        "http": s.get("http"),
+                    })
+        except Exception:
+            pass
+        return {"ok": True, "has_network_data": bool(network_events) or bool(alerts),
                 "network_events": network_events, "alerts": alerts,
-                "summary": {"returned": len(network_events), "total_hits": len(network_events),
-                            "alert_count": 0, "network_event_count": len(network_events),
+                "summary": {"returned": len(network_events) + len(alerts), "total_hits": len(network_events) + len(alerts),
+                            "alert_count": len(alerts), "network_event_count": len(network_events),
                             "unique_ips": sorted(unique_ips)},
                 "window": {"start": start_ts, "end": end_ts}}
 
@@ -469,10 +522,10 @@ async def get_network_context(behavior_id: str):
                 "query": {
                     "bool": {
                         "should": [
-                            {"term": {"src_ip.keyword":       VICTIM_IP}},
-                            {"term": {"dest_ip.keyword":      VICTIM_IP}},
-                            {"term": {"flow.src_ip.keyword":  VICTIM_IP}},
-                            {"term": {"flow.dest_ip.keyword": VICTIM_IP}}
+                            *[{"term": {"src_ip.keyword":       ip}} for ip in VICTIM_IPS],
+                            *[{"term": {"dest_ip.keyword":      ip}} for ip in VICTIM_IPS],
+                            *[{"term": {"flow.src_ip.keyword":  ip}} for ip in VICTIM_IPS],
+                            *[{"term": {"flow.dest_ip.keyword": ip}} for ip in VICTIM_IPS]
                         ],
                         "minimum_should_match": 1,
                         "filter": [
@@ -486,7 +539,7 @@ async def get_network_context(behavior_id: str):
                             },
                             {
                                 "terms": {
-                                    "event_type.keyword": ["alert", "http", "fileinfo"]
+                                    "event_type.keyword": ["alert", "http", "fileinfo", "flow"]
                                 }
                             }
                         ]
@@ -534,9 +587,12 @@ async def get_network_context(behavior_id: str):
         s  = h["_source"]
         et = s.get("event_type", "")
 
-        # Collect all non-victim IPs seen in this event
+        # Collect all non-victim IPs seen in this event.
+        # The victim itself is excluded; the C2 / remote side stays, that is
+        # what the panel's "victim X -> Y:port" line shows.
+        VICTIM_ONLY = ("192.168.56.101", "192.168.56.102", "10.77.20.10")
         for ip_field in [s.get("dest_ip"), s.get("src_ip")]:
-            if ip_field and ip_field != VICTIM_IP:
+            if ip_field and ip_field not in VICTIM_ONLY:
                 unique_ips.add(ip_field)
 
         if et == "alert":
@@ -555,15 +611,22 @@ async def get_network_context(behavior_id: str):
                 "action":       s.get("alert", {}).get("action"),
             })
 
-        elif et in ("http", "fileinfo"):
+        elif et in ("http", "fileinfo", "flow"):
             http_obj = s.get("http", {})
             if not isinstance(http_obj, dict):
                 http_obj = {}
+            _dst = s.get("dest_ip") or s.get("flow", {}).get("dest_ip") or ""
+            _src = s.get("src_ip") or s.get("flow", {}).get("src_ip") or ""
+            # Exclude link-local multicast/broadcast chatter (mDNS, LLMNR, SSDP):
+            # these are host background noise, not attack evidence.
+            if _dst.startswith(("224.", "239.", "255.255.255.255", "ff0")) or \
+               _src.startswith(("224.", "239.", "255.255.255.255", "ff0")):
+                continue
             network_events.append({
                 "timestamp":  s.get("timestamp"),
                 "event_type": et,
-                "src_ip":     s.get("src_ip") or s.get("flow", {}).get("src_ip"),
-                "dest_ip":    s.get("dest_ip") or s.get("flow", {}).get("dest_ip"),
+                "src_ip":     _src,
+                "dest_ip":    _dst,
                 "src_port":   s.get("src_port"),
                 "dest_port":  s.get("dest_port"),
                 "proto":      s.get("proto"),
@@ -622,6 +685,24 @@ async def update_behavior_status(behavior_id: str, payload: dict):
         updated = resp.get("updated", 0)
         if updated == 0:
             return {"ok": False, "error": "Behavior not found or not updated"}
+
+        # Persist the analyst note/action to the actions log (Screen 3)
+        note = payload.get("note")
+        if note:
+            action_doc = {
+                "behavior_id": behavior_id,
+                "case_id": None,
+                "action": new_status,
+                "note": note,
+                "actor": "analyst",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            try:
+                src = es.get(index="lynx-behaviors", id=behavior_id)
+                action_doc["case_id"] = src.get("_source", {}).get("case_id")
+            except Exception:
+                pass
+            es.index(index="lynx-actions", document=action_doc)
 
         return {"ok": True}
 

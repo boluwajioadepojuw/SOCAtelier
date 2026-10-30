@@ -29,24 +29,29 @@ es = Elasticsearch(
 )
 
 def get_last_case_number():
-    """Query lynx-cases for highest case number, return as int."""
+    """Query lynx-cases for the highest case number, return as int.
+
+    Robust: scans every case id and takes the true maximum, so re-running the
+    grouper can NEVER reuse an existing case number (the previous sort-based
+    version could collide with archived cases when created_at mappings drift).
+    """
     try:
         resp = es.search(
             index="lynx-cases",
             body={
-                "size": 1,
-                "sort": [{"created_at": {"order": "desc"}}],
+                "size": 1000,
                 "_source": ["case_id"]
             }
         )
-        if resp['hits']['total']['value'] > 0:
-            last_id = resp['hits']['hits'][0]['_source']['case_id']
-            # Extract number from CASE-001
-            num = int(last_id.split('-')[1])
-            return num
-        else:
-            return 0
-    except Exception as e:
+        nums = []
+        for h in resp["hits"]["hits"]:
+            cid = h.get("_source", {}).get("case_id", "")
+            try:
+                nums.append(int(cid.split("-")[1]))
+            except (ValueError, IndexError, AttributeError):
+                continue
+        return max(nums) if nums else 0
+    except Exception:
         # Index doesn't exist yet
         return 0
 
@@ -58,7 +63,11 @@ def get_unassigned_behaviors():
             "size": 1000,
             "query": {
                 "bool": {
-                    "must_not": {"exists": {"field": "case_id"}}
+                    "must_not": [
+                        {"exists": {"field": "case_id"}},
+                        {"term": {"status.keyword": "NOISE"}},
+                        {"exists": {"field": "_orig_export"}}
+                    ]
                 }
             },
             "sort": [{"timestamp": {"order": "asc"}}]

@@ -49,15 +49,15 @@ const NODE_W = 148
 const NODE_H = 32
 
 const TIER_COLOR = {
-  root: { fill: "rgba(28,34,48,0.95)", stroke: "rgba(255,255,255,0.09)", text: "rgba(255,255,255,0.30)" },
-  red:  { fill: "rgba(229,83,75,0.09)", stroke: "rgba(229,83,75,0.40)", text: "#e5534b" },
+  root: { fill: "rgba(28,34,48,0.95)", stroke: "rgba(255,255,255,0.16)", text: "rgba(255,255,255,0.92)" },
+  red:  { fill: "rgba(229,83,75,0.28)", stroke: "#e5534b", text: "#ff8f88" },
   blue: { fill: "rgba(74,143,196,0.09)", stroke: "rgba(74,143,196,0.32)", text: "#4a8fc4" },
-  disc: { fill: "rgba(123,109,212,0.08)", stroke: "rgba(123,109,212,0.28)", text: "#7b6dd4" },
+  disc: { fill: "rgba(123,109,212,0.25)", stroke: "#7b6dd4", text: "#b3a5ff" },
 }
 
 // High-value process names that get elevated tier
-const RED_PROCS = new Set(["powershell.exe","pwsh.exe","cmd.exe","wscript.exe","cscript.exe","mshta.exe","regsvr32.exe","rundll32.exe","cmstp.exe","schtasks.exe","reg.exe"])
-const DISC_PROCS = new Set(["whoami.exe","ipconfig.exe","netstat.exe","netsh.exe","wmic.exe","systeminfo.exe","hostname.exe","quser.exe","qwinsta.exe","net.exe","nbtstat.exe","arp.exe"])
+const RED_PROCS = new Set(["powershell.exe","pwsh.exe","cmd.exe","wscript.exe","cscript.exe","mshta.exe","regsvr32.exe","rundll32.exe","cmstp.exe","schtasks.exe","reg.exe","bash","sh","curl","wget","python","python3","ncat","nc"])
+const DISC_PROCS = new Set(["whoami.exe","ipconfig.exe","netstat.exe","netsh.exe","wmic.exe","systeminfo.exe","hostname.exe","quser.exe","qwinsta.exe","net.exe","nbtstat.exe","arp.exe","nmap"])
 
 function getTier(node: ApiNode): "root" | "red" | "blue" | "disc" {
   const name = (node.name || "").toLowerCase()
@@ -96,14 +96,22 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
   }
   data.nodes.forEach(n => { if (!descCount.has(n.id)) countDesc(n.id, 0) })
 
-  // Pick the node with the most descendants as the start
-  // (This finds the richest subtree — pwsh.exe/powershell.exe chain)
+  // Pick the start node: prefer the richest HOT (red/disc) subtree so the
+  // tree leads with the attack processes instead of grey system noise.
   let startId = data.nodes[0].id
   let best = -1
+  const tierScore = (t: string) => (t === "red" ? 3 : t === "disc" ? 2 : 1)
   data.nodes.forEach(n => {
-    const c = descCount.get(n.id) || 0
+    const c = (descCount.get(n.id) || 0) * tierScore(getTier(n))
     if (c > best) { best = c; startId = n.id }
   })
+  // Fallback: richest subtree overall if nothing hot scored
+  if (best <= 0) {
+    data.nodes.forEach(n => {
+      const c = descCount.get(n.id) || 0
+      if (c > best) { best = c; startId = n.id }
+    })
+  }
 
   const flatNodes: FlatNode[] = []
   const edges: Edge[] = []
@@ -111,7 +119,7 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
   const visited = new Set<string>()
 
   function walk(id: string, depth: number, parentIdx: number | null, maxCh: number) {
-    if (visited.has(id) || flatNodes.length >= 30) return
+    if (visited.has(id) || flatNodes.length >= 48) return
     visited.add(id)
     const node = byId.get(id)
     if (!node) return
@@ -219,7 +227,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       ctx.bezierCurveTo(cx, ay, cx, by, bx, by)
       ctx.strokeStyle = inPath
         ? (e.hot ? "rgba(229,83,75,0.55)" : "rgba(61,184,144,0.35)")
-        : "rgba(255,255,255,0.05)"
+        : "rgba(255,255,255,0.16)"
       ctx.lineWidth = inPath ? (e.hot ? 1.5 : 1) : 0.75
       ctx.stroke()
     })
@@ -232,7 +240,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       const isSel = n.idx === s.selected
       const isHov = n.idx === s.hovered
       const inPath = hotPath.has(n.idx)
-      const alpha = !hasActive ? 1 : inPath ? 1 : 0.28
+      const alpha = !hasActive ? 1 : inPath ? 1 : 0.45
 
       ctx.globalAlpha = alpha
       if (n.hot && inPath) {
@@ -246,14 +254,14 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       ctx.shadowBlur = 0
 
       const fs = Math.max(9, 10 * s.scale)
-      ctx.fillStyle = inPath ? tc.text : "rgba(255,255,255,0.15)"
+      ctx.fillStyle = inPath ? tc.text : "rgba(255,255,255,0.40)"
       ctx.font = `600 ${fs}px "JetBrains Mono",monospace`
       ctx.textBaseline = "top"
       ctx.fillText((n.label || "unknown").slice(0, 20), x + 8 * s.scale, y + 6 * s.scale)
 
       const fs2 = Math.max(7, 8.5 * s.scale)
       ctx.font = `${fs2}px "JetBrains Mono",monospace`
-      ctx.fillStyle = "rgba(255,255,255,0.18)"
+      ctx.fillStyle = "rgba(255,255,255,0.55)"
       ctx.fillText((n.sub || "").slice(0, 26), x + 8 * s.scale, y + 18 * s.scale)
       ctx.globalAlpha = 1
     })
@@ -393,8 +401,9 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
         background: "var(--bg0)",
       }}>
         <div style={{ fontSize: 11 }}>No process lineage available for this behavior.</div>
-        <div style={{ fontSize: 9, color: "var(--t4)" }}>
-          Select a behavior from the timeline or click a node once the tree loads.
+        <div style={{ fontSize: 9, color: "var(--t3)", maxWidth: 300, textAlign: "center" }}>
+          Windows cases are archived replays: raw Sysmon events were not archived, so no tree can be rebuilt for them.
+          Live captures (like the victim-vm cases) have the full father-son tree.
         </div>
       </div>
     )

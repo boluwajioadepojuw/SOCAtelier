@@ -42,6 +42,16 @@ def load_no_id(path: Path, key: str, index: str) -> None:
 
 load(datasets / "lynx-cases-2026-06-10.json", "cases", "lynx-cases", "case_id")
 for f in sorted(datasets.glob("behaviors-CASE-*.json")):
-    load(f, "behaviors", "lynx-behaviors", "behavior_id")
+    # The sanitized archives dropped the case link on each behavior.
+    # The filename IS the case id: behaviors-CASE-003-<date>.json -> CASE-003.
+    data = json.loads(f.read_text())
+    case_id = f"{f.name.split('-')[1]}-{f.name.split('-')[2]}"
+    for item in data.get("behaviors", []):
+        item.setdefault("case_id", case_id)
+    actions = [{"_index": "lynx-behaviors", "_id": item["behavior_id"], "_source": item}
+               for item in data.get("behaviors", [])]
+    ok, errors = helpers.bulk(es, actions, refresh=True, raise_on_error=False)
+    print(f"{f.name}: {ok} docs into lynx-behaviors (case_id={case_id})"
+          + (f" ({len(errors)} errors)" if errors else ""))
 load_no_id(datasets / "lynx-actions-2026-06-10.json", "actions", "lynx-actions")
 print("Import complete. Refresh the console (http://localhost:5173).")

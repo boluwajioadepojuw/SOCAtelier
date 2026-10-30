@@ -309,6 +309,9 @@ export default function RightRail() {
                 not interactive. The arrow implied clickability that did not exist. */}
             {[
               ["◈", selectedCase.case_id, "case"],
+              ...(selectedCase.osticket_ticket_id != null
+                ? ([["◈", `ticket #${selectedCase.osticket_ticket_id}`, "osTicket"]] as [string, string, string][])
+                : []),
               ["◈", `${selectedCase.behavior_count} behaviors`, "count"],
               ["◈", `risk ${selectedCase.risk_score.toLocaleString()}`, "score"],
               ["◈", selectedCase.grouped_by.shared_host || "desktop-mm1rem9", "host"],

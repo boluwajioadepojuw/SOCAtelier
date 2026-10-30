@@ -85,7 +85,10 @@ function deltaSeconds(a: string, b: string): number {
 function getVictimIp(events: NetworkEvent[]): string | null {
   // Outbound HTTP events have the victim as src
   const outbound = events.find(e => e.event_type === "http" && e.src_ip)
-  return outbound?.src_ip ?? null
+  if (outbound?.src_ip) return outbound.src_ip
+  // Fall back to the first real outbound flow (skip multicast/broadcast)
+  const flow = events.find(e => e.src_ip && !e.src_ip.startsWith("224.") && !e.src_ip.startsWith("239."))
+  return flow?.src_ip ?? null
 }
 
 function isOutbound(e: NetworkEvent, victimIp: string | null): boolean {
@@ -218,7 +221,8 @@ function buildChain(
     const spanMs = new Date(lastTs).getTime() - new Date(firstTs).getTime()
     const outbound = httpEvents.find(e => isOutbound(e, getVictimIp(networkEvents)))
     const remoteIp = outbound?.dest_ip || networkEvents.find(e => !isOutbound(e, getVictimIp(networkEvents)))?.src_ip || "unknown"
-    const remotePort = outbound?.dest_port || "?"
+    const _port = outbound?.dest_port
+    const remotePort = (_port !== null && _port !== undefined) ? String(_port) : ""
     const ua = httpEvents[0].user_agent
     const isPowerShell = ua?.toLowerCase().includes("powershell")
 
@@ -226,7 +230,7 @@ function buildChain(
       id: "ndr-retrieval",
       phase: "PAYLOAD RETRIEVAL",
       title: `GET ${urls[0] || "/payload"}`,
-      detail: `${httpEvents.length} successful request${httpEvents.length > 1 ? "s" : ""} · ${remoteIp}:${remotePort}`,
+      detail: `${httpEvents.length} successful request${httpEvents.length > 1 ? "s" : ""} · ${remoteIp}${remotePort ? ":" + remotePort : ""}`,
       subdetail: isPowerShell ? `via ${ua?.split("/")[0] || "PowerShell"}` : undefined,
       timestamp: firstTs,
       color: COLOR.ndr,
@@ -332,7 +336,7 @@ function CorroborationBanner({ data }: { data: NetworkContextResponse }) {
   const victimIp = getVictimIp(data.network_events)
   const outbound = data.network_events.find(e => isOutbound(e, victimIp))
   const remoteIp = data.summary.unique_ips[0] || "unknown"
-  const remotePort = outbound?.dest_port ?? "?"
+  const remotePort = (outbound?.dest_port !== null && outbound?.dest_port !== undefined) ? String(outbound.dest_port) : ""
 
   return (
     <div style={{
@@ -362,7 +366,7 @@ function CorroborationBanner({ data }: { data: NetworkContextResponse }) {
           {!victimIp && <>{" Suricata alerts"}</>}
           <span style={{ color: "var(--t4)", margin: "0 6px" }}>→</span>
           <PivotEntity
-            value={`${remoteIp}:${remotePort}`}
+            value={`${remoteIp}${remotePort ? ":" + remotePort : ""}`}
             templateId="HT-03"
             params={{ host: "desktop-mm1rem9", hours: 48, exclude_local: false }}
             label={`Outbound connections to ${remoteIp}`}
@@ -609,7 +613,8 @@ function AggregatedEventGroup({
   const isPowerShell = ua?.toLowerCase().includes("powershell")
   const outbound = events.find(e => isOutbound(e, getVictimIp(events)))
   const remoteIp = outbound?.dest_ip || events.find(e => !isOutbound(e, getVictimIp(events)))?.src_ip || "?"
-  const remotePort = outbound?.dest_port || "?"
+  const _port = outbound?.dest_port
+    const remotePort = (_port !== null && _port !== undefined) ? String(_port) : ""
   const firstTs = events[0]?.timestamp
   const lastTs = events[events.length - 1]?.timestamp
   const spanS = firstTs && lastTs ? deltaSeconds(firstTs, lastTs) : 0
@@ -710,7 +715,7 @@ function AggregatedEventGroup({
                 textTransform: "uppercase", flexShrink: 0,
               }}>{e.event_type}</span>
               <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", flex: 1 }}>
-                {e.src_ip}:{e.src_port} → {e.dest_ip}:{e.dest_port}
+                {e.src_ip}{e.src_port != null ? ":"+e.src_port : ""} → {e.dest_ip}{e.dest_port != null ? ":"+e.dest_port : ""}
               </span>
               <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", flexShrink: 0 }}>
                 {fmtTsMs(e.timestamp)}
@@ -745,7 +750,7 @@ function AlertCard({ alert }: { alert: AlertEvent }) {
         </span>
       </div>
       <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", display: "flex", gap: 6 }}>
-        <span>{alert.src_ip}:{alert.src_port} → {alert.dest_ip}:{alert.dest_port}</span>
+        <span>{alert.src_ip}{alert.src_port != null ? ":"+alert.src_port : ""} → {alert.dest_ip}{alert.dest_port != null ? ":"+alert.dest_port : ""}</span>
         <span style={{ marginLeft: "auto" }}>{fmtTsMs(alert.timestamp)}</span>
       </div>
     </div>
