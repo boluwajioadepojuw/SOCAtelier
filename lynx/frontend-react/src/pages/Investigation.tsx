@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
-import { fetchCaseBehaviors, fetchCaseDiagnostics, fetchCaseRawEvents, fetchProcessTree } from "../api"
+import { assignCase, fetchCaseBehaviors, fetchCaseDiagnostics, fetchCaseRawEvents, fetchProcessTree } from "../api"
+import { getAnalyst } from "../analyst"
 import ProcessTree from "../components/ProcessTree"
 import type { ApiTreeData } from "../components/ProcessTree"
 import CrossLayerTab from "./CrossLayerTab"
@@ -26,8 +27,27 @@ const TL_COLORS: Record<string, string> = {
 const TABS = ["Process tree", "Cross-layer", "Timeline", "Detection logic", "Raw events"]
 
 export default function Investigation() {
-  const { selectedCase, selectedBehavior } = useLynx()
+  const { selectedCase, setSelectedCase, selectedBehavior } = useLynx()
   const [activeTab, setActiveTab] = useState(0)
+  const [assignBusy, setAssignBusy] = useState(false)
+  const qc = useQueryClient()
+
+  // Claim the case for the analyst named in the top bar. Same API as the
+  // workflow panel, but in the header so it is impossible to miss.
+  async function assignToMe() {
+    if (!selectedCase || assignBusy) return
+    setAssignBusy(true)
+    try {
+      const r = await assignCase(selectedCase.case_id, getAnalyst())
+      if (r.ok) {
+        setSelectedCase({ ...selectedCase, assignee: r.assignee })
+        qc.invalidateQueries({ queryKey: ["cases"] })
+        qc.invalidateQueries({ queryKey: ["shift"] })
+      }
+    } finally {
+      setAssignBusy(false)
+    }
+  }
 
   const behaviorsQuery = useQuery({
     queryKey: ["behaviors", selectedCase?.case_id],
@@ -218,6 +238,24 @@ export default function Investigation() {
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
+          <button
+            onClick={assignToMe}
+            disabled={assignBusy || (selectedCase.status || "").toUpperCase() === "CLOSED"}
+            title={selectedCase.assignee
+              ? "Case owner is " + selectedCase.assignee + ". Click to reassign to the analyst in the top bar."
+              : "Take ownership of this case (assign it to the analyst in the top bar)."}
+            style={{
+              fontSize: 11, padding: "4px 10px", borderRadius: 3, cursor: "pointer",
+              border: selectedCase.assignee ? "1px solid var(--teal3)" : "1px solid var(--amb3)",
+              background: selectedCase.assignee ? "var(--teal2)" : "var(--amb2)",
+              color: selectedCase.assignee ? "var(--teal)" : "var(--amb)",
+              opacity: assignBusy ? 0.6 : 1,
+            }}
+          >
+            {selectedCase.assignee
+              ? "Owner: " + selectedCase.assignee + " (reassign)"
+              : "Assign to me"}
+          </button>
         </div>
       </div>
 
