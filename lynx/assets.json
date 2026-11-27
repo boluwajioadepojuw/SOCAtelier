@@ -8,7 +8,14 @@
       "business_hours": "24/7",
       "matrix_note": "Windows 10 victim endpoint; EDR telemetry source",
       "ping": true,
-      "ports": [445, 3389]
+      "ports": [
+        445,
+        3389
+      ],
+      "aliases": [
+        "win-soc-lab",
+        "WIN-SOC-01"
+      ]
     },
     {
       "host": "web01",
@@ -17,7 +24,14 @@
       "business_hours": "24/7",
       "matrix_note": "Ubuntu web server; NDR-visible segment",
       "ping": true,
-      "ports": [22, 80, 443]
+      "ports": [
+        22,
+        80,
+        443
+      ],
+      "aliases": [
+        "WEB01"
+      ]
     },
     {
       "host": "ubuntu-desktop",
@@ -26,7 +40,12 @@
       "business_hours": "24/7",
       "matrix_note": "Ubuntu VM victim endpoint; Linux LIR telemetry source",
       "ping": true,
-      "ports": [22]
+      "ports": [
+        22
+      ],
+      "aliases": [
+        "ubuntu-desktop.lab"
+      ]
     }
   ],
   "_checks_note": "ports are the TCP ports the availability probe checks; ping=true adds an ICMP check. Measured results land in the lynx-noc index and in the console Operations tab."

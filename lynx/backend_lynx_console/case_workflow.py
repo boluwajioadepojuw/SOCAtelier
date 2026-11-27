@@ -101,10 +101,16 @@ def build_escalation_pack(case_id, summary, findings, ruled_out, evidence, actor
 
 # --- assets and prioritisation ----------------------------------------------
 def asset_for_host(assets, host):
-    """Look an asset up by hostname (case-insensitive). Unknown host = low trust."""
+    """Look an asset up by hostname (case-insensitive, alias-aware).
+
+    Some case documents summarise the host as 'win-soc-lab' while behaviours and
+    raw documents say 'WIN-SOC-01'. The inventory lists one canonical host with
+    aliases so priority and criticality do not depend on which field was written.
+    """
     host = (host or "").lower()
     for asset in assets or []:
-        if (asset.get("host") or "").lower() == host:
+        names = [asset.get("host") or ""] + list(asset.get("aliases") or [])
+        if any((name or "").lower() == host for name in names):
             return dict(asset)
     return {"host": host or "unknown", "criticality": "unknown",
             "owner": "unknown", "matrix_note": "host not in asset inventory"}
@@ -272,6 +278,18 @@ def playbook_for(profile_name, description=""):
 
 # --- shift handover ----------------------------------------------------------
 SHIFT_SEGMENTS = ("07-15", "15-23", "23-07")
+
+
+def current_shift_segment(when=None):
+    """Shift segment covering now: 07-15, 15-23, or 23-07 (crosses midnight)."""
+    from datetime import datetime
+    now = when or datetime.now()
+    hour = now.hour
+    if 7 <= hour < 15:
+        return "07-15"
+    if 15 <= hour < 23:
+        return "15-23"
+    return "23-07"
 
 
 def shift_id_for(segment, when=None):

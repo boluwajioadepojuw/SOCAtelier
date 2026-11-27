@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { getAnalyst } from "../analyst"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { fetchNocStatus, fetchShift, runNocCheck, saveHandover } from "../api"
@@ -32,7 +32,7 @@ const input: React.CSSProperties = {
 
 export default function Operations() {
   const qc = useQueryClient()
-  const [segment, setSegment] = useState("07-15")
+  const [segment, setSegment] = useState("")
   const [analyst, setAnalyst] = useState(getAnalyst())
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState<string | null>(null)
@@ -40,6 +40,12 @@ export default function Operations() {
 
   const noc = useQuery({ queryKey: ["noc"], queryFn: fetchNocStatus, refetchInterval: 60000 })
   const shift = useQuery({ queryKey: ["shift", segment], queryFn: () => fetchShift(segment) })
+
+  // The server decides the current shift (23-07 at midnight, etc.). Use its
+  // answer instead of hardcoding a segment that may be hours out of date.
+  useEffect(() => {
+    if (!segment && shift.data?.segment) setSegment(shift.data.segment)
+  }, [segment, shift.data?.segment])
 
   async function doCheck() {
     setBusy("noc"); setMessage(null)

@@ -40,7 +40,7 @@ from datetime import datetime, timezone, timedelta
 from case_workflow import (
     CLOSURE_OUTCOMES, IMPACT_LEVELS, PLAYBOOKS, SHIFT_SEGMENTS, TICKET_CATEGORIES,
     URGENCY_LEVELS, action_for_status, build_escalation_pack, build_handover,
-    case_context, compute_priority, load_assets, playbook_for, shift_id_for,
+    case_context, compute_priority, current_shift_segment, load_assets, playbook_for, shift_id_for,
     validate_classification, validate_closure, validate_transition,
 )
 
@@ -1502,7 +1502,8 @@ async def get_shift(segment: str = ""):
         cases = _cases_for_shift()
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
-    draft = build_handover(segment or "unknown", "analyst", "", cases)
+    segment = segment if segment in SHIFT_SEGMENTS else current_shift_segment()
+    draft = build_handover(segment, "analyst", "", cases)
     last = None
     try:
         resp = es.search(index="lynx-shifts", body={
@@ -1522,7 +1523,8 @@ async def save_handover(payload: dict):
     """Save the end-of-shift handover note. Human action, written record."""
     analyst = (payload.get("analyst") or "analyst").strip()
     note = (payload.get("note") or "").strip()
-    segment = payload.get("segment") or "unknown"
+    segment = payload.get("segment") or ""
+    segment = segment if segment in SHIFT_SEGMENTS else current_shift_segment()
     if len(note) < 10:
         return {"ok": False, "error": "handover note must be at least 10 characters"}
     try:

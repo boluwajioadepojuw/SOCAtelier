@@ -152,3 +152,25 @@ def test_case_context_derives_origin_when_missing():
     live = wf.case_context({"case_id": "CASE-011", "risk_score": 100,
                             "created_at": "2026-10-30T10:30:00"}, [])
     assert live["data_origin"] == "live"
+
+
+def test_asset_lookup_accepts_aliases():
+    assets = [{"host": "win-soc-01", "criticality": "high",
+               "aliases": ["win-soc-lab", "WIN-SOC-01"]}]
+    for name in ("win-soc-01", "WIN-SOC-01", "win-soc-lab", "Win-Soc-Lab"):
+        assert wf.asset_for_host(assets, name)["criticality"] == "high"
+    assert wf.asset_for_host(assets, "other-host")["criticality"] == "unknown"
+
+
+def test_current_shift_segment_boundaries():
+    from datetime import datetime
+    cases = [
+        (datetime(2026, 11, 27, 7, 0), "07-15"),
+        (datetime(2026, 11, 27, 14, 59), "07-15"),
+        (datetime(2026, 11, 27, 15, 0), "15-23"),
+        (datetime(2026, 11, 27, 22, 59), "15-23"),
+        (datetime(2026, 11, 27, 23, 0), "23-07"),
+        (datetime(2026, 11, 28, 6, 59), "23-07"),
+    ]
+    for when, expected in cases:
+        assert wf.current_shift_segment(when) == expected
