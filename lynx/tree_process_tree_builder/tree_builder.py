@@ -67,9 +67,13 @@ def fetch_events(timestamp: str, host: str) -> tuple:
     window_start = _fmt_utc(ts - timedelta(minutes=15))
     window_end   = _fmt_utc(ts + timedelta(minutes=15))
 
-    # ES query failure propagates up — caller decides how to handle
+    # ES query failure propagates up — caller decides how to handle.
+    # ignore_unavailable: a replay cluster may not have some of these indices;
+    # archived raw evidence lives in lynx-raw-evidence.
     resp = es.search(
-        index="logs-winlog.winlog-default,logs-windows.*,logs-endpoint.events.process-default",
+        index="logs-winlog.winlog-default,logs-windows.*,logs-endpoint.events.process-default,lynx-raw-evidence",
+        ignore_unavailable=True,
+        allow_no_indices=True,
         body={
             "size": 200,
             "query": {

@@ -228,3 +228,18 @@ export const fetchShift = (segment = '') =>
 
 export const saveHandover = (payload: { analyst: string; note: string; segment: string }) =>
   post<{ ok: true; handover: Handover }>('/shift/handover', payload)
+
+// ── Case diagnostics (why a tab is empty) ──────────────────────────────────
+export interface CaseDiagnostics {
+  ok: boolean
+  case_id: string
+  data_origin: 'live' | 'replay' | 'unknown' | string
+  host?: string | null
+  behaviours: { count: number; first_ts?: string | null; last_ts?: string | null }
+  raw_telemetry: { available: boolean; docs: number; error?: string | null }
+  network: { available: boolean; docs: number; error?: string | null }
+  notes: string[]
+}
+
+export const fetchCaseDiagnostics = (caseId: string) =>
+  get<CaseDiagnostics>(`/cases/${caseId}/diagnostics`)

@@ -97,7 +97,8 @@ async def get_cases():
                     "osticket_ticket_id", "assignee", "closure_outcome",
                     "closure_note", "escalated_at", "triage_notes",
                     "ticket_category", "impact", "urgency", "priority",
-                    "priority_target_minutes", "ticket_system", "ticket_opened_at"
+                    "priority_target_minutes", "ticket_system", "ticket_opened_at",
+                    "data_origin"
                 ]
             }
         )
@@ -1286,6 +1287,105 @@ def _cases_for_shift(size=300):
         "_source": ["case_id", "status", "assignee", "risk_score", "grouped_by",
                     "created_at", "priority", "priority_score", "ticket_category"]})
     return [case_context(h["_source"], ASSETS) for h in resp["hits"]["hits"]]
+
+
+
+# ---------------------------------------------------------------------------
+# GET /api/cases/{case_id}/diagnostics
+# Tells the console which data sources exist for this case, so an empty tab is
+# explained instead of looking broken. Replay cases never had raw telemetry.
+# ---------------------------------------------------------------------------
+RAW_TREE_INDEXES = ("logs-winlog.winlog-default", "logs-windows.*",
+                    "logs-endpoint.events.process-*", "lynx-raw-evidence")
+NDR_INDEXES = ("filebeat-*", "logs-endpoint.events.network-*")
+
+
+def _index_counts(indexes, host=None, start=None, end=None):
+    """Return (available, doc_count, error) for a set of telemetry indices.
+
+    available = the indices could be queried (even if empty). Missing indices in
+    the list are ignored so one absent index does not hide the evidence index.
+    """
+    pattern = ",".join(indexes)
+    query = {"match_all": {}}
+    if host or (start and end):
+        must, flt = [], []
+        if host:
+            must.append({"term": {"host.name": host}})
+        if start and end:
+            flt.append({"range": {"@timestamp": {"gte": start, "lte": end}}})
+        query = {"bool": {"must": must or [{"match_all": {}}], "filter": flt}}
+    try:
+        resp = es.count(index=pattern, query=query,
+                        ignore_unavailable=True, allow_no_indices=True)
+        return True, resp.get("count", 0), None
+    except Exception as exc:
+        return False, 0, str(exc)[:160]
+
+
+@app.get("/api/cases/{case_id}/diagnostics")
+async def case_diagnostics(case_id: str):
+    """Per-case data availability: behaviours, raw telemetry, NDR."""
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+
+    host = (case.get("grouped_by") or {}).get("shared_host") or case.get("host")
+    behaviours, first_ts, last_ts = 0, None, None
+    try:
+        resp = es.search(index="lynx-behaviors", body={
+            "size": 0,
+            "query": {"term": {"case_id.keyword": case_id}},
+            "aggs": {"min_ts": {"min": {"field": "timestamp"}},
+                     "max_ts": {"max": {"field": "timestamp"}}},
+        })
+        total = resp["hits"]["total"]
+        behaviours = total.get("value", 0) if isinstance(total, dict) else int(total)
+        agg = resp.get("aggregations") or {}
+        first_ts = ((agg.get("min_ts") or {}).get("value_as_string"))
+        last_ts = ((agg.get("max_ts") or {}).get("value_as_string"))
+    except Exception:
+        pass
+
+    start = end = None
+    if first_ts and last_ts:
+        try:
+            start = (datetime.fromisoformat(first_ts.replace("Z", "+00:00"))
+                     - timedelta(minutes=15)).isoformat()
+            end = (datetime.fromisoformat(last_ts.replace("Z", "+00:00"))
+                   + timedelta(minutes=15)).isoformat()
+        except Exception:
+            start = end = None
+
+    if behaviours > 0:
+        raw_available, raw_docs, raw_error = _index_counts(RAW_TREE_INDEXES, host, start, end)
+        ndr_available, ndr_docs, ndr_error = _index_counts(NDR_INDEXES, host, start, end)
+    else:
+        # No behaviours = no time window to measure; do not report unrelated docs.
+        raw_available, raw_docs, raw_error = True, 0, None
+        ndr_available, ndr_docs, ndr_error = True, 0, None
+
+    origin = case.get("data_origin") or (
+        "replay" if str(case.get("created_at", "")).startswith("2026-06") else "unknown")
+
+    notes = []
+    if behaviours == 0:
+        notes.append("no behaviour records for this case: timeline and detection logic stay empty")
+    if not raw_available:
+        notes.append("raw telemetry absent: process tree and raw events cannot render")
+    elif raw_docs == 0:
+        notes.append("raw telemetry index exists but has no events for this host/window")
+    if not ndr_available or ndr_docs == 0:
+        notes.append("no NDR events for this window: cross-layer shows no network corroboration")
+    if origin == "replay":
+        notes.append("replay case: decisions and reports are real, raw events were never archived")
+
+    return {"ok": True, "case_id": case_id, "data_origin": origin,
+            "host": host,
+            "behaviours": {"count": behaviours, "first_ts": first_ts, "last_ts": last_ts},
+            "raw_telemetry": {"available": raw_available, "docs": raw_docs, "error": raw_error},
+            "network": {"available": ndr_available, "docs": ndr_docs, "error": ndr_error},
+            "notes": notes}
 
 
 @app.get("/api/shift")

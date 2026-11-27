@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
-import { fetchCaseBehaviors, fetchProcessTree } from "../api"
+import { fetchCaseBehaviors, fetchCaseDiagnostics, fetchProcessTree } from "../api"
 import ProcessTree from "../components/ProcessTree"
 import type { ApiTreeData } from "../components/ProcessTree"
 import CrossLayerTab from "./CrossLayerTab"
@@ -48,6 +48,16 @@ export default function Investigation() {
     enabled: !!targetBehavior?.behavior_id,
     staleTime: 60000,
   })
+
+  // Which data sources exist for this case: explains an empty tab instead of
+  // making it look broken (replay cases never had raw telemetry archived).
+  const diagQuery = useQuery({
+    queryKey: ["diagnostics", selectedCase?.case_id],
+    queryFn: () => fetchCaseDiagnostics(selectedCase!.case_id),
+    enabled: !!selectedCase,
+    staleTime: 60000,
+  })
+  const diag = diagQuery.data
 
   if (!selectedCase) {
     return (
@@ -203,6 +213,34 @@ export default function Investigation() {
         <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
         </div>
       </div>
+
+      {/* Data-source banner: why a tab may be empty */}
+      {diag && (
+        <div style={{
+          padding: "6px 16px", flexShrink: 0, display: "flex", gap: 12, alignItems: "center",
+          flexWrap: "wrap", fontSize: 9, fontFamily: "var(--mono)",
+          background: diag.raw_telemetry.docs > 0 ? "rgba(32,180,150,0.06)" : "rgba(251,191,36,0.07)",
+          borderBottom: "1px solid var(--ln)",
+        }}>
+          <span style={{
+            fontWeight: 700, letterSpacing: "0.06em",
+            color: diag.raw_telemetry.docs > 0 ? "var(--teal)" : "var(--amb)",
+          }}>
+            {(diag.data_origin || "unknown").toUpperCase()} DATA
+          </span>
+          <span style={{ color: "var(--t3)" }}>behaviours {diag.behaviours.count}</span>
+          <span style={{ color: diag.raw_telemetry.docs > 0 ? "var(--t3)" : "var(--amb)" }}>
+            raw events {diag.raw_telemetry.docs > 0 ? diag.raw_telemetry.docs : "none"}
+          </span>
+          <span style={{ color: "var(--t3)" }}>NDR {diag.network.docs}</span>
+          {diag.notes.length > 0 && (
+            <span style={{ color: "var(--t4)", flex: 1, minWidth: 220, textAlign: "right" }}
+              title={diag.notes.join(" · ")}>
+              {diag.notes[0]}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Left vertical panel rail + content */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden", minHeight: 0 }}>

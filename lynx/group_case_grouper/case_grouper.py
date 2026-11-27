@@ -227,6 +227,7 @@ def create_case(group, case_id):
         "case_id": case_id,
         "created_at": created_at,
         "status": "OPEN",
+        "data_origin": "live",
         "behavior_ids": behavior_ids,
         "behavior_count": len(behavior_ids),
         "grouped_by": grouped_by,

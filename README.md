@@ -56,6 +56,10 @@ sequenceDiagram
   (see lynx/WORKFLOW.md)
 - How to triage, in simple English: [operations/TRIAGE_METHOD.md](operations/TRIAGE_METHOD.md)
   plus 8 one-page playbooks in [operations/playbooks/](operations/playbooks/)
+- Data provenance is explicit: every case shows a banner with its origin
+  (`live` / `replay`), behaviour count, raw-event docs and NDR docs, so an empty
+  tab is explained instead of looking broken. Archived evidence can be loaded
+  with `python3 lynx/capture_telemetry_recorder/import_raw_events.py`
 - Measured evidence, not claims: [examples/](examples/) holds the
   false-positive baseline (30 benign events, 21 -> 16 hits, 3 -> 0 unwanted),
   a case worked end to end, and a benign case closed with a written reason
