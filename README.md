@@ -159,3 +159,24 @@ flowchart LR
    into cases.
 3. The console is where triage happens, and the reports and tickets are
    the written output of that triage.
+
+## Troubleshooting
+
+### Blank screen / white page
+
+The Vite dev server can keep a stale module in its cache after many files are
+edited while it is running. It then serves an empty module (for example
+`ProcessTree.tsx`) and the React app fails before painting. Fix:
+
+    fuser -k 5173/tcp
+    rm -rf lynx/frontend-react/node_modules/.vite
+    cd lynx/frontend-react && npm run dev -- --host 127.0.0.1
+
+The app also has an error boundary now, so a render crash shows the stack
+instead of a blank page.
+
+### Case tabs are empty
+
+The tabs read raw telemetry. On a fresh clone load the portable bundle:
+`python3 lynx/capture_telemetry_recorder/import_lab_bundle.py`. The banner at
+the top of each case and the empty state of the tab say what is missing.
