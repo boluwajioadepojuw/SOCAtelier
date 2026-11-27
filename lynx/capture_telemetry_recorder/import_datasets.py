@@ -28,7 +28,10 @@ def load(path: Path, key: str, index: str, id_field: str) -> None:
         # provenance marker: these cases come from the archived replay datasets
         item.setdefault("data_origin", "replay")
     actions = [
-        {"_index": index, "_id": item[id_field], "_source": item} for item in items
+        # create, not index: re-running the importer must never overwrite a case
+        # that already carries decisions (status, notes, ticket, classification)
+        {"_op_type": "create", "_index": index, "_id": item[id_field], "_source": item}
+        for item in items
     ]
     ok, errors = helpers.bulk(es, actions, refresh=True, raise_on_error=False)
     print(f"{path.name}: {ok} docs into {index}" + (f" ({len(errors)} errors)" if errors else ""))
@@ -37,7 +40,7 @@ def load(path: Path, key: str, index: str, id_field: str) -> None:
 def load_no_id(path: Path, key: str, index: str) -> None:
     data = json.loads(path.read_text())
     items = data.get(key, [])
-    actions = [{"_index": index, "_source": item} for item in items]
+    actions = [{"_op_type": "create", "_index": index, "_source": item} for item in items]
     ok, errors = helpers.bulk(es, actions, refresh=True, raise_on_error=False)
     print(f"{path.name}: {ok} docs into {index}" + (f" ({len(errors)} errors)" if errors else ""))
 
@@ -50,10 +53,23 @@ for f in sorted(datasets.glob("behaviors-CASE-*.json")):
     case_id = f"{f.name.split('-')[1]}-{f.name.split('-')[2]}"
     for item in data.get("behaviors", []):
         item.setdefault("case_id", case_id)
-    actions = [{"_index": "lynx-behaviors", "_id": item["behavior_id"], "_source": item}
+    actions = [{"_op_type": "create", "_index": "lynx-behaviors",
+                "_id": item["behavior_id"], "_source": item}
                for item in data.get("behaviors", [])]
     ok, errors = helpers.bulk(es, actions, refresh=True, raise_on_error=False)
     print(f"{f.name}: {ok} docs into lynx-behaviors (case_id={case_id})"
           + (f" ({len(errors)} errors)" if errors else ""))
 load_no_id(datasets / "lynx-actions-2026-06-10.json", "actions", "lynx-actions")
+
+
+def backfill_data_origin(es):
+    """Mark cases that predate the provenance marker. Never touches decisions."""
+    resp = es.update_by_query(index="lynx-cases", body={
+        "script": {"source": "if (ctx._source.data_origin == null) { ctx._source.data_origin = 'replay'; }"},
+        "query": {"bool": {"must_not": [{"exists": {"field": "data_origin"}}]}}},
+        conflicts="proceed", refresh=True)
+    print(f"data_origin backfilled on {resp.get('updated', 0)} case(s)")
+
+
+backfill_data_origin(es)
 print("Import complete. Refresh the console (http://localhost:5173).")
