@@ -19,7 +19,18 @@ detection:
             - '\ProgramData\'
             - '\AppData\Roaming\'
             - '\AppData\Local\Temp\'
-    condition: selection
+    # Tuned 27/11/2026: installers extract and launch binaries from %TEMP% by
+    # design. Measured with lynx/quality/benign_baseline.py.
+    filter_installers:
+        Image|endswith:
+            - '\setup.exe'
+            - '\install.exe'
+            - '\msiexec.exe'
+            - '\updater.exe'
+            - '\TrustedInstaller.exe'
+            - '\TiWorker.exe'
+    condition: selection and not filter_installers
 falsepositives:
     - Portable applications and self-updating installers
+    - Software installers running from %TEMP% after extraction
 level: low

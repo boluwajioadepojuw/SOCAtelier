@@ -15,7 +15,14 @@ logsource:
 detection:
     selection:
         Image|endswith: '\ping.exe'
-    condition: selection
+    # Tuned 27/11/2026: loopback pings are connectivity tests, not sweeps.
+    # Measured with lynx/quality/benign_baseline.py.
+    filter_loopback:
+        CommandLine|contains:
+            - '127.0.0.1'
+            - 'localhost'
+    condition: selection and not filter_loopback
 falsepositives:
     - Network diagnostics and monitoring tools that use ping
+    - Targeted single-host connectivity checks (only loopback excluded here)
 level: low

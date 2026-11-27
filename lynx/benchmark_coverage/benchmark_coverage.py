@@ -7,14 +7,15 @@ from the sanitized dataset exports; rule coverage comes from the threat
 mappings inside detection-rules/lynx-detection-rules.ndjson.
 
 Run from the repo root:
-    python3 lynx/benchmark_coverage.py
+    python3 lynx/benchmark_coverage/benchmark_coverage.py
 """
 import csv
 import json
 from datetime import date
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+# lynx/benchmark_coverage/benchmark_coverage.py -> repo root is three levels up
+ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = ROOT / "detection-rules" / "lynx-detection-rules.ndjson"
 DATASETS = ROOT / "datasets"
 OUT = ROOT / ".benchmarks"

@@ -29,7 +29,7 @@ sequenceDiagram
     participant A as Analyst
     participant T as osTicket
     R->>D: events (Sysmon / Elastic Defend / Suricata)
-    D->>D: match against 90 behavioral profiles
+    D->>D: match against 90 behavioral profiles + 10 syslog patterns
     D->>G: behaviors
     G->>C: case (host + 10min window + risk)
     C->>A: queue, process tree, cross-layer context
@@ -49,7 +49,12 @@ sequenceDiagram
   phishing triage tab (paste headers/body, extract indicators, map to
   MITRE - deterministic, offline)
 - osTicket as the alert-to-ticket bridge — the same loop a real SOC L1
-  works every day (see IR-007)
+  works every day (see IR-007). Ticketing and closure are **100% human**:
+  no bulk export, no automatic status change; the analyst owns the queue
+  (see lynx/WORKFLOW.md)
+- Measured evidence, not claims: [examples/](examples/) holds the
+  false-positive baseline (30 benign events, 21 -> 16 hits, 3 -> 0 unwanted),
+  a case worked end to end, and a benign case closed with a written reason
 
 ## Detection content
 
@@ -75,7 +80,7 @@ measured against the rule set in CI on every push:
 
 Artifacts: [.benchmarks/benchmark-report.md](.benchmarks/benchmark-report.md)
 and [.benchmarks/coverage-matrix.csv](.benchmarks/coverage-matrix.csv).
-Regenerate with `python3 lynx/benchmark_coverage.py`.
+Regenerate with `python3 lynx/benchmark_coverage/benchmark_coverage.py`.
 
 ## Incident reports
 
@@ -103,8 +108,8 @@ deduplication section that maps behaviors back to their root cause.
 ```bash
 cd docker/elastic
 docker compose up -d          # Elasticsearch + Kibana
-python3 lynx/import_datasets.py   # replay stored cases
-python3 lynx/server.py               # Lynx API on :8000
+python3 lynx/capture_telemetry_recorder/import_datasets.py   # replay stored cases
+python3 lynx/backend_lynx_console/server.py               # Lynx API on :8000
 cd lynx/frontend-react && npm run dev   # console on :5173
 ```
 
@@ -126,7 +131,7 @@ flowchart LR
     A[Sysmon - Windows endpoint] -->|EID 1/3/7/10/11/13| ES[(Elasticsearch)]
     B[Elastic Defend - Linux endpoint] -->|process/file/network events| ES
     C[Suricata on gateway] -->|EVE JSON| ES
-    ES --> D[signal detector - 90 behavioral profiles]
+    ES --> D[signal detector - 90 profiles + 10 syslog]
     D --> BEH[(lynx-behaviors)]
     BEH --> G[case grouper - host + 10min window]
     G --> CAS[(lynx-cases)]

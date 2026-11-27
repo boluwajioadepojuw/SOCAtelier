@@ -9,4 +9,5 @@ if [ -z "$ES_PASS" ]; then
   echo "Set ES_PASS:  ES_PASS='<password>' bash start_lynx.sh"
   exit 1
 fi
+cd "$(dirname "$0")/backend_lynx_console"
 python3 -m uvicorn server:app --host 0.0.0.0 --port 8000

@@ -54,6 +54,14 @@ normal API query pattern.
 CASE-004, CASE-005, and CASE-006 were written after the mapping fix and
 export cleanly.
 
+One consequence to be aware of when reading the exports side by side:
+`lynx-cases-2026-06-10.json` keeps the **original** behavior counts written
+by the grouper at case-creation time (CASE-001 = 247, CASE-002 = 51,
+CASE-003 = 54), while the corresponding behavior exports hold 2, 0 and 0
+documents. The counts are historical facts about the live cluster, not a
+statement about what is in these files; the console flags those cases as
+PARTIAL ARCHIVE instead of pretending the behaviors exist.
+
 Suricata EVE (NDR) data is not included. The cross-layer corroboration for
 CASE-004 (12 Suricata network events independently confirming PowerShell
 HTTP activity) needs the live pfSense Filebeat pipeline to replay
@@ -65,10 +73,10 @@ Load the data into a fresh Elasticsearch with the import script:
 
 ```bash
 # 1. Import cases, behaviors, and actions
-ES_PASS='<elastic password>' python3 lynx/import_datasets.py
+ES_PASS='<elastic password>' python3 lynx/capture_telemetry_recorder/import_datasets.py
 
 # 2. Re-form case relationships
-ES_PASS='<elastic password>' python3 lynx/case_grouper.py
+ES_PASS='<elastic password>' python3 lynx/group_case_grouper/case_grouper.py
 
 # 3. Open the console
 # http://localhost:5173
@@ -85,5 +93,5 @@ not need to be active.
 |---|---|
 | IR-006 investigation report | `investigation-reports/IR-006/` |
 | Sigma detection rules | `sigma-rules/` |
-| Lynx behavior profiles | `lynx/signal_detector.py` |
-| Attack scenario script | `lynx/IR-001-Scenario.ps1` (excluded from repo via .gitignore) |
+| Lynx behavior profiles | `lynx/detect_signal_detector/signal_detector.py` |
+| Attack scenario script | `lynx/IR-001-Scenario.ps1` (not included in this repository) |

@@ -298,6 +298,8 @@ LINUX_PROFILES = {
     "linux_ping_sweep": {
         "names": ["ping"],
         "args_any": ["-c 1", "-c1"],
+        # Loopback pings are connectivity tests, not sweeps (measured FP).
+        "args_not_any": ["127.0.0.1", "localhost"],
         "technique": "T1018",
         "tactic": "DISCOVERY",
         "description": "Remote System Discovery via Ping",
@@ -421,7 +423,7 @@ LINUX_PROFILES = {
     },
     "linux_hidden_file": {
         "names": ["mv", "cp"],
-        "args_any": ["/.", "/."],
+        "args_any": ["/."],
         "technique": "T1564.001",
         "tactic": "DEFENSE_EVASION",
         "description": "File Hidden as Dotfile",
@@ -525,6 +527,8 @@ LINUX_PROFILES = {
     },
     "linux_binary_dropped_tmp": {
         "file_paths": ["/tmp", "/var/tmp", "/dev/shm"],
+        # Package managers and build tools write into /tmp by design (measured FP).
+        "proc_not_any": ["apt", "dpkg", "snap", "pip", "npm", "node", "make", "gcc", "cmake"],
         "technique": "T1105",
         "tactic": "EXECUTION",
         "description": "Binary Dropped in Temp Location",

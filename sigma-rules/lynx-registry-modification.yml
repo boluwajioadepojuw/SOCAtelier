@@ -22,7 +22,13 @@ detection:
             - SetValue
     filter_autostart:
         TargetObject|contains: '\Software\Microsoft\Windows\CurrentVersion\Run'
-    condition: selection and not filter_autostart
+    # Tuned 27/11/2026: Windows servicing and MSI writes are legitimate.
+    filter_system_components:
+        Image|endswith:
+            - '\msiexec.exe'
+            - '\TrustedInstaller.exe'
+            - '\TiWorker.exe'
+    condition: selection and not filter_autostart and not filter_system_components
 falsepositives:
     - System administration scripts that manage registry values
 level: low

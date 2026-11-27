@@ -326,20 +326,46 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       if (s.selected >= 0) {
         const n = flatNodes[s.selected]
         const nodePid = parseInt(n.id)
+        // Raw API node for this flat node — carries cmd/full_path/ts.
+        const raw = (treeData?.nodes || []).find(x => x.id === n.id)
         // Try to match clicked node PID to a real behavior doc
         const matched = behaviors.find(b => {
           const bpid = b.pid ?? b.process_pid
           return bpid !== undefined && parseInt(String(bpid)) === nodePid
-        }) || behaviors.find(b => {
-          // Fallback: match by process name
-          const bname = (b.image || b.process_name || "").toLowerCase().split("\\").pop()
-          return bname && bname === n.label.toLowerCase()
-        })
+        }) || (() => {
+          // Fallback: match by process name. Windows images use backslashes,
+          // Linux images use forward slashes ("/usr/bin/bash") — split on
+          // both, otherwise Linux nodes can never match a behavior doc.
+          const label = n.label.toLowerCase()
+          const candidates = behaviors.filter(b => {
+            const bname = (b.image || b.process_name || "").toLowerCase().split(/[\\/]/).pop()
+            return bname && bname === label
+          })
+          if (!candidates.length) return undefined
+          // Prefer the behavior closest in time to the clicked node — the
+          // first name match was often an unrelated startup shell (e.g. a
+          // gnome-session bash instead of the attack bash at the node time).
+          const ref = raw?.ts ? new Date(raw.ts).getTime() : NaN
+          if (!isNaN(ref)) {
+            candidates.sort((a, b) =>
+              Math.abs(new Date(a.timestamp || 0).getTime() - ref) -
+              Math.abs(new Date(b.timestamp || 0).getTime() - ref))
+          }
+          return candidates[0]
+        })()
         if (matched) {
           setSelectedBehavior(matched)
         } else {
-          // No match — set minimal stub so breadcrumb updates but briefing shows graceful message
-          setSelectedBehavior(stubBehavior({ pid: nodePid, process_name: n.label }))
+          // No behavior doc — build a stub that carries the raw node data
+          // (full_path / cmd / ts live on the API node, not the flat node)
+          // so the Intel panel can show the observed process details.
+          setSelectedBehavior(stubBehavior({
+            pid: nodePid,
+            process_name: n.label,
+            command_line: raw?.cmd || undefined,
+            image: raw?.full_path || undefined,
+            timestamp: raw?.ts || "",
+          }))
         }
       } else {
         setSelectedBehavior(null)
@@ -373,7 +399,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       canvas.removeEventListener("wheel", onWheel)
       window.removeEventListener("mouseup", onUp)
     }
-  }, [draw, flatNodes, behaviors, setHoveredNodeId, setSelectedBehavior])
+  }, [draw, flatNodes, behaviors, treeData, setHoveredNodeId, setSelectedBehavior])
 
   const zoomTo = (f: number) => {
     const canvas = canvasRef.current
@@ -402,8 +428,8 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       }}>
         <div style={{ fontSize: 11 }}>No process lineage available for this behavior.</div>
         <div style={{ fontSize: 9, color: "var(--t3)", maxWidth: 300, textAlign: "center" }}>
-          Windows cases are archived replays: raw Sysmon events were not archived, so no tree can be rebuilt for them.
-          Live captures (like the victim-vm cases) have the full father-son tree.
+          The June-10 cases are archived replays: their raw Sysmon events were not archived, so no tree can be rebuilt for them.
+          The live cases (win-soc-01 and the Ubuntu VM) have the full father-son tree.
         </div>
       </div>
     )

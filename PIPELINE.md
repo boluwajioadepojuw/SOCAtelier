@@ -19,7 +19,8 @@ the archived datasets (import_datasets.py).
 ## Stage 2 - Detect (signal_detector.py)
 
 Polls the raw events and matches them against 46 Linux + 44 Windows
-behavioral profiles (MITRE-mapped). Each match becomes a behavior document
+behavioral profiles (MITRE-mapped), plus 10 Linux syslog/auth patterns
+matched against the system logs. Each match becomes a behavior document
 with a deterministic id, severity, tactic and technique. Behaviors are
 written to lynx-behaviors with no case assignment yet.
 
@@ -29,6 +30,16 @@ Groups behaviors that share a host and fall inside a 10-minute sliding
 window, with a minimum-density check so single stray events do not become
 cases. Each group gets a case_id (CASE-001, CASE-002, ...) and a risk
 score (sum of behavior priority scores). Cases are written to lynx-cases.
+
+## Stage 3b - Work the case (L1 lifecycle)
+
+The console records the decision loop, not only the detections:
+
+    OPEN -> assign -> INVESTIGATING -> (ESCALATED | CLOSED with outcome + reason)
+
+Escalating requires a tier-2 handoff pack (summary, findings, ruled out,
+evidence). Closing requires a closure outcome and a written note. Tickets are
+opened by the analyst, not automatically. Rules and endpoints: lynx/WORKFLOW.md.
 
 ## Stage 4 - Investigate (Lynx console)
 
@@ -40,8 +51,8 @@ pipeline for each case.
 
 ## Reproducing it
 
-    python3 lynx/linux_telemetry_recorder.py --scenario lynx/scenarios/linux/lir-005-cred-hunt-exfil.sh
-    python3 lynx/signal_detector.py
-    python3 lynx/case_grouper.py
+    python3 lynx/capture_telemetry_recorder/linux_telemetry_recorder.py --scenario lynx/scenarios/linux/lir-005-cred-hunt-exfil.sh
+    python3 lynx/detect_signal_detector/signal_detector.py
+    python3 lynx/group_case_grouper/case_grouper.py
 
 Then refresh the console: the new case is in the queue.

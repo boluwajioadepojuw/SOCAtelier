@@ -19,7 +19,7 @@ if not ES_PASS:
     sys.exit(1)
 
 es = Elasticsearch(ES_URL, basic_auth=(ES_USER, ES_PASS), request_timeout=30)
-datasets = Path(__file__).resolve().parent.parent / "datasets"
+datasets = Path(__file__).resolve().parent.parent.parent / "datasets"
 
 
 def load(path: Path, key: str, index: str, id_field: str) -> None:

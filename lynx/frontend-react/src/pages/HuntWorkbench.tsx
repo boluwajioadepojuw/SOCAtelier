@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react"
 import { useLynx } from "../LynxContext"
 import { useQuery } from "@tanstack/react-query"
-import { fetchHuntTemplates } from "../api"
+import { fetchHuntTemplates, runHunt, fetchCopilot } from "../api"
 import type { HuntTemplate, HuntParam } from "../types"
 
 type CellValue = string | number | boolean | null
@@ -79,24 +79,17 @@ export default function HuntWorkbench() {
     setParams(defaults)
   }
 
-  async function runHunt() {
+  async function executeHunt() {
     if (!activeId) return
     setRunning(true)
     setRunError(null)
     setResult(null)
     setCopilot(null)
     try {
-      // app.py route is POST /api/hunt with { template_id, params }
-      const res = await fetch('/api/hunt', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ template_id: activeId, params }),
-      })
-      const data = await res.json()
-      if (!data.ok) throw new Error(data.error || 'Hunt failed')
+      const data = await runHunt(activeId, params)
       setResult({
         columns: data.columns || [],
-        rows: data.rows || data.results || [],
+        rows: data.rows || [],
         query: data.query || '',
         total: data.total || 0,
       })
@@ -112,23 +105,17 @@ export default function HuntWorkbench() {
     setCopilotLoading(true)
     try {
       const tpl = templates.find((t: HuntTemplate) => t.id === activeId)
-      const res = await fetch('/api/hunt/copilot', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          template_id:          activeId,
-          template_name:        tpl?.name        || activeId,
-          template_description: tpl?.description || '',
-          query:                result.query      || '',
-          columns:              result.columns.map((c) => c.name),
-          total_rows:           result.total,
-          preview_rows:         result.rows.slice(0, 20),
-          suspicious_row_count: 0,
-        }),
+      const brief = await fetchCopilot({
+        template_id:          activeId,
+        template_name:        tpl?.name        || activeId,
+        template_description: tpl?.description || '',
+        query:                result.query      || '',
+        columns:              result.columns.map((c) => c.name),
+        total_rows:           result.total,
+        preview_rows:         result.rows.slice(0, 20),
+        suspicious_row_count: 0,
       })
-      const data = await res.json()
-      if (!data.ok) throw new Error(data.error || 'Copilot failed')
-      setCopilot(data.copilot)
+      setCopilot(brief)
     } catch (e) {
       setCopilot({ summary: `Error: ${errorMessage(e)}`, findings: [], recommended_actions: [], mitre_tags: [], limitations: [] })
     } finally {
@@ -225,7 +212,7 @@ export default function HuntWorkbench() {
               </div>
             )}
 
-            <button onClick={runHunt} disabled={running} style={{
+            <button onClick={executeHunt} disabled={running} style={{
               padding: "7px 20px", background: "var(--teal)", color: "var(--bg0)",
               border: "none", borderRadius: 3, fontSize: 11, fontWeight: 700,
               cursor: running ? "not-allowed" : "pointer",

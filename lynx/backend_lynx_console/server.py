@@ -23,11 +23,21 @@ Run:
     python -m uvicorn app:app --host 0.0.0.0 --port 8000
 """
 
+import os
+import sys
+_LYNX_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for _sub in ("tree_process_tree_builder", "hunt_templates", "phishing_analyzer"):
+    sys.path.insert(0, os.path.join(_LYNX_DIR, _sub))
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from elasticsearch import Elasticsearch
 from datetime import datetime, timezone
-import os
+
+from case_workflow import (
+    CLOSURE_OUTCOMES, action_for_status, build_escalation_pack,
+    case_context, load_assets, validate_closure, validate_transition,
+)
 
 ES_URL  = os.environ.get("ES_URL",  "http://localhost:9200")
 ES_USER = os.environ.get("ES_USER", "elastic")
@@ -38,6 +48,15 @@ es = Elasticsearch(
     basic_auth=(ES_USER, ES_PASS),
     request_timeout=30
 )
+
+# Linux VM address on the lab network — used by the Linux branch of
+# network_context (the Windows branch filters on VICTIM_IP instead).
+# Both are environment-overridable so the console is not tied to one lab layout.
+LINUX_VICTIM_IP = os.environ.get("LINUX_VICTIM_IP", "192.168.56.102")
+
+# Lab asset inventory: the queue needs business context, not only detector
+# risk. A missing file yields an empty inventory (unknown hosts = low trust).
+ASSETS = load_assets(os.path.join(_LYNX_DIR, "assets.json"))
 
 app = FastAPI(title="Lynx SOC Console")
 
@@ -65,12 +84,16 @@ async def get_cases():
                     "case_id", "status", "behavior_count",
                     "grouped_by", "blast_radius", "highest_severity", "severity",
                     "tactics_seen", "risk_score", "case_summary", "created_at",
-                    "osticket_ticket_id"
+                    "osticket_ticket_id", "assignee", "closure_outcome",
+                    "closure_note", "escalated_at", "triage_notes"
                 ]
             }
         )
         cases = [hit["_source"] for hit in resp["hits"]["hits"]]
-        return {"ok": True, "cases": cases}
+        # Priority = detection risk x asset criticality (case_workflow).
+        enriched = [case_context(c, ASSETS) for c in cases]
+        enriched.sort(key=lambda c: (c.get("priority_score", 0), c.get("risk_score", 0)), reverse=True)
+        return {"ok": True, "cases": enriched}
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -85,12 +108,17 @@ async def get_case_behaviors(case_id: str):
     """
     All behaviors for a case, sorted by timestamp ascending.
     Frontend calls this separately to build the timeline strip.
+
+    Size cap covers the biggest live case (CASE-014 = 4821 behaviors). The
+    old 1000 cap truncated large cases, so tree-node clicks on processes
+    detected later in the campaign (nmap, whoami at 09:46+ vs the 1000th
+    doc at 09:37) could never match a behavior record.
     """
     try:
         resp = es.search(
             index="lynx-behaviors",
             body={
-                "size": 1000,
+                "size": 10000,
                 "query": {"term": {"case_id.keyword": case_id}},
                 "sort": [{"timestamp": {"order": "asc"}}],
                 "_source": [
@@ -267,7 +295,7 @@ async def get_behavior(behavior_id: str):
 # Source: logs-winlog.winlog-default
 # ---------------------------------------------------------------------------
 @app.get("/api/behaviors/{behavior_id}/process_tree")
-async def get_process_tree(behavior_id: str):
+async def get_process_tree(behavior_id: str, ts: str = ""):
     """
     Build process tree for a behavior.
 
@@ -276,6 +304,11 @@ async def get_process_tree(behavior_id: str):
     2. Query raw Sysmon EID 1 in +-15min window on that host
     3. Build adjacency JSON (nodes + links)
     4. Score nodes: grey=normal, orange=suspicious, red=malicious
+
+    ts (optional): the selected behavior's timestamp. The detector can emit
+    several docs sharing one behavior_id (id collision on re-runs), so a
+    plain term lookup returned an arbitrary duplicate and the tree got built
+    around the wrong window. When ts is given, pick the doc closest to it.
     """
     from tree_builder import build_process_tree, build_linux_process_tree
 
@@ -284,7 +317,7 @@ async def get_process_tree(behavior_id: str):
         resp = es.search(
             index="lynx-behaviors",
             body={
-                "size": 1,
+                "size": 50,
                 "query": {"term": {"behavior_id.keyword": behavior_id}},
                 "_source": ["timestamp", "host", "image", "platform"]
             }
@@ -305,6 +338,19 @@ async def get_process_tree(behavior_id: str):
             if not case_hits:
                 raise HTTPException(status_code=404, detail=f"Behavior {behavior_id} not found")
             hits = case_hits
+
+        if ts and len(hits) > 1:
+            # Duplicate behavior_ids: choose the doc whose timestamp is
+            # closest to the one the frontend selected.
+            def _dist(hit) -> float:
+                try:
+                    a = datetime.fromisoformat(
+                        hit["_source"].get("timestamp", "").replace("Z", "+00:00"))
+                    b = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                    return abs((a - b).total_seconds())
+                except Exception:
+                    return float("inf")
+            hits.sort(key=_dist)
 
         src       = hits[0]["_source"]
         timestamp = src.get("timestamp")
@@ -365,15 +411,27 @@ async def get_network_context(behavior_id: str):
 
     # Step 1: fetch behavior timestamp + host
     try:
+        # The frontend sends the ES document _id. Some archived imports carry
+        # a garbled behavior_id FIELD, so resolve by _id first, then by field.
         resp = es.search(
             index="lynx-behaviors",
             body={
                 "size": 1,
-                "query": {"term": {"behavior_id.keyword": behavior_id}},
+                "query": {"ids": {"values": [behavior_id]}},
                 "_source": ["timestamp", "host", "platform"]
             }
         )
         hits = resp["hits"]["hits"]
+        if not hits:
+            resp = es.search(
+                index="lynx-behaviors",
+                body={
+                    "size": 1,
+                    "query": {"term": {"behavior_id.keyword": behavior_id}},
+                    "_source": ["timestamp", "host", "platform"]
+                }
+            )
+            hits = resp["hits"]["hits"]
         if not hits:
             # fallback: a case id was passed — resolve to the case's first behavior
             case_resp = es.search(
@@ -467,10 +525,10 @@ async def get_network_context(behavior_id: str):
                     "query": {
                         "bool": {
                             "should": [
-                                {"term": {"src_ip.keyword": "192.168.56.102"}},
-                                {"term": {"dest_ip.keyword": "192.168.56.102"}},
-                                {"term": {"flow.src_ip.keyword": "192.168.56.102"}},
-                                {"term": {"flow.dest_ip.keyword": "192.168.56.102"}}
+                                {"term": {"src_ip.keyword": LINUX_VICTIM_IP}},
+                                {"term": {"dest_ip.keyword": LINUX_VICTIM_IP}},
+                                {"term": {"flow.src_ip.keyword": LINUX_VICTIM_IP}},
+                                {"term": {"flow.dest_ip.keyword": LINUX_VICTIM_IP}}
                             ],
                             "minimum_should_match": 1,
                             "filter": [{"range": {"timestamp": {"gte": start_ts, "lte": end_ts}}}]
@@ -494,14 +552,15 @@ async def get_network_context(behavior_id: str):
                         "dest_ip": s.get("dest_ip"),
                         "dest_port": s.get("dest_port"),
                     })
-                elif s.get("event_type") == "http":
+                elif s.get("event_type") in ("http", "flow"):
+                    _flow = s.get("flow") or {}
                     network_events.append({
                         "timestamp": s.get("timestamp"),
-                        "event_type": "http",
-                        "src_ip": s.get("src_ip"),
-                        "dest_ip": s.get("dest_ip"),
-                        "src_port": s.get("src_port"),
-                        "dest_port": s.get("dest_port"),
+                        "event_type": s.get("event_type"),
+                        "src_ip": s.get("src_ip") or _flow.get("src_ip"),
+                        "dest_ip": s.get("dest_ip") or _flow.get("dest_ip"),
+                        "src_port": s.get("src_port") or _flow.get("src_port"),
+                        "dest_port": s.get("dest_port") or _flow.get("dest_port"),
                         "http": s.get("http"),
                     })
         except Exception:
@@ -711,9 +770,58 @@ async def update_behavior_status(behavior_id: str, payload: dict):
 
 
 # ---------------------------------------------------------------------------
-# GET /api/actions
-# Screen 3 — Actions Log, sorted by timestamp desc
+# GET /api/behaviors/{behavior_id}/similar_cases
+# Past cases where the same MITRE technique fired — pattern recognition for the L1
 # ---------------------------------------------------------------------------
+@app.get("/api/behaviors/{behavior_id}/similar_cases")
+async def similar_cases(behavior_id: str):
+    """Past cases where the same MITRE technique fired — pattern recognition for the L1."""
+    # resolve the behavior (by _id first, then the field — archived imports are garbled)
+    resp = es.search(index="lynx-behaviors", body={
+        "size": 1, "query": {"ids": {"values": [behavior_id]}},
+        "_source": ["mitre_technique", "description", "case_id"]
+    })
+    hits = resp["hits"]["hits"]
+    if not hits:
+        resp = es.search(index="lynx-behaviors", body={
+            "size": 1, "query": {"term": {"behavior_id.keyword": behavior_id}},
+            "_source": ["mitre_technique", "description", "case_id"]
+        })
+        hits = resp["hits"]["hits"]
+    if not hits:
+        return {"ok": True, "similar": []}
+    src_ = hits[0]["_source"]
+    tech = src_.get("mitre_technique") or src_.get("description")
+    if not tech:
+        return {"ok": True, "similar": []}
+    own_case = src_.get("case_id")
+    # other behaviors with the same technique, grouped by case
+    resp = es.search(index="lynx-behaviors", body={
+        "size": 0,
+        "query": {"bool": {
+            "should": [
+                {"term": {"mitre_technique.keyword": tech}},
+                {"term": {"description.keyword": tech}},
+            ],
+            "minimum_should_match": 1,
+        }},
+        "aggs": {
+            "by_case": {"terms": {"field": "case_id.keyword", "size": 10},
+                "aggs": {"latest": {"max": {"field": "timestamp"}}}}
+        }
+    })
+    similar = []
+    for b in resp.get("aggregations", {}).get("by_case", {}).get("buckets", []):
+        cid = b.get("key")
+        if cid and cid != own_case:
+            similar.append({
+                "case_id": cid,
+                "count": b.get("doc_count", 0),
+                "last_seen": b.get("latest", {}).get("value_as_string", ""),
+            })
+    return {"ok": True, "technique": tech, "similar": similar}
+
+
 @app.get("/api/actions")
 async def get_actions(limit: int = 200):
     """All analyst actions, newest first. Used by Screen 3 Actions Log."""
@@ -762,7 +870,7 @@ async def create_action(payload: dict):
             "action":      payload.get("action"),
             "note":        payload.get("note"),
             "actor":       payload.get("actor", "analyst"),
-            "timestamp":   datetime.utcnow().isoformat() + "Z",
+            "timestamp":   datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         }
 
         resp = es.index(index="lynx-actions", document=doc)
@@ -773,6 +881,187 @@ async def create_action(payload: dict):
 
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+
+
+# ---------------------------------------------------------------------------
+# L1 case workflow — assign, triage notes, escalate, close, open ticket.
+#
+# The queue records decisions, not only detections. Closing a case requires an
+# outcome and a written reason; escalating requires a tier-2 handoff pack.
+# ---------------------------------------------------------------------------
+def _find_case(case_id):
+    resp = es.search(index="lynx-cases", body={
+        "size": 1, "query": {"term": {"case_id.keyword": case_id}}})
+    hits = resp["hits"]["hits"]
+    return hits[0]["_source"] if hits else None
+
+
+def _update_case(case_id, script, params):
+    """Apply a scripted update to one case; returns the updated doc count."""
+    resp = es.update_by_query(index="lynx-cases", body={
+        "script": {"source": script, "params": params},
+        "query": {"term": {"case_id.keyword": case_id}},
+        "refresh": True,
+    })
+    return resp.get("updated", 0)
+
+
+def _log_action(case_id, action, note=None, actor="analyst", behavior_id=None):
+    """Append to the analyst audit trail. Never let a log failure break a decision."""
+    try:
+        es.index(index="lynx-actions", document={
+            "case_id": case_id,
+            "behavior_id": behavior_id,
+            "action": action,
+            "note": note,
+            "actor": actor,
+            "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        })
+    except Exception:
+        pass
+
+
+@app.get("/api/assets")
+async def get_assets():
+    """Lab asset inventory used for queue prioritisation."""
+    return {"ok": True, "assets": ASSETS}
+
+
+@app.post("/api/cases/{case_id}/assign")
+async def assign_case(case_id: str, payload: dict):
+    """Take ownership of a case (the L1 'assign to me')."""
+    assignee = (payload.get("assignee") or "analyst").strip()
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    if (case.get("status") or "").upper() == "CLOSED":
+        return {"ok": False, "error": "Case is closed"}
+    updated = _update_case(case_id, "ctx._source.assignee = params.assignee",
+                           {"assignee": assignee})
+    if not updated:
+        return {"ok": False, "error": "Assignee not updated"}
+    _log_action(case_id, "ASSIGN", note=f"assigned to {assignee}")
+    return {"ok": True, "assignee": assignee}
+
+
+@app.post("/api/cases/{case_id}/notes")
+async def add_case_note(case_id: str, payload: dict):
+    """Append a triage note to the case (what you checked, what you saw)."""
+    note = (payload.get("note") or "").strip()
+    if len(note) < 5:
+        return {"ok": False, "error": "Note is too short"}
+    actor = payload.get("actor", "analyst")
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    entry = {
+        "note": note,
+        "actor": actor,
+        "at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    updated = _update_case(case_id, (
+        "if (ctx._source.triage_notes == null) { ctx._source.triage_notes = []; } "
+        "ctx._source.triage_notes.add(params.entry)"), {"entry": entry})
+    if not updated:
+        return {"ok": False, "error": "Note not saved"}
+    _log_action(case_id, "NOTE", note=note, actor=actor)
+    return {"ok": True, "triage_notes": (case.get("triage_notes") or []) + [entry]}
+
+
+@app.patch("/api/cases/{case_id}/status")
+async def update_case_status(case_id: str, payload: dict):
+    """Move a case through the lifecycle. Closing requires outcome + reason."""
+    new_status = (payload.get("status") or "").upper()
+    outcome = (payload.get("outcome") or "").upper() or None
+    note = (payload.get("note") or "").strip()
+    actor = payload.get("actor", "analyst")
+
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    current = (case.get("status") or "OPEN").upper()
+
+    ok, error = validate_transition(current, new_status)
+    if not ok:
+        return {"ok": False, "error": error}
+    if new_status == "CLOSED":
+        ok, error = validate_closure(outcome, note)
+        if not ok:
+            return {"ok": False, "error": error,
+                    "valid_outcomes": list(CLOSURE_OUTCOMES.keys())}
+
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    if new_status == "CLOSED":
+        script = ("ctx._source.status = params.status; "
+                  "ctx._source.closure_outcome = params.outcome; "
+                  "ctx._source.closure_note = params.note; "
+                  "ctx._source.closed_at = params.now")
+        params = {"status": new_status, "outcome": outcome, "note": note, "now": now}
+    else:
+        script = "ctx._source.status = params.status"
+        params = {"status": new_status}
+
+    updated = _update_case(case_id, script, params)
+    if not updated:
+        return {"ok": False, "error": "Status not updated"}
+
+    _log_action(case_id, action_for_status(new_status, outcome), note=note or None, actor=actor)
+    return {"ok": True, "status": new_status, "outcome": outcome,
+            "previous_status": current}
+
+
+@app.post("/api/cases/{case_id}/escalate")
+async def escalate_case(case_id: str, payload: dict):
+    """Escalate to tier 2 with the handoff pack the next analyst actually needs."""
+    summary = payload.get("summary") or ""
+    findings = payload.get("findings") or []
+    ruled_out = payload.get("ruled_out") or []
+    evidence = payload.get("evidence") or []
+    actor = payload.get("actor", "analyst")
+
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    current = (case.get("status") or "OPEN").upper()
+    ok, error = validate_transition(current, "ESCALATED")
+    if not ok:
+        return {"ok": False, "error": error}
+
+    pack, problems = build_escalation_pack(case_id, summary, findings, ruled_out, evidence, actor)
+    if problems:
+        return {"ok": False, "error": "Incomplete escalation pack", "problems": problems}
+
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    updated = _update_case(case_id, (
+        "ctx._source.status = 'ESCALATED'; "
+        "ctx._source.escalation_pack = params.pack; "
+        "ctx._source.escalated_at = params.now"), {"pack": pack, "now": now})
+    if not updated:
+        return {"ok": False, "error": "Escalation not saved"}
+
+    _log_action(case_id, "ESCALATE", note=pack["summary"], actor=actor)
+    return {"ok": True, "status": "ESCALATED", "escalation_pack": pack}
+
+
+@app.post("/api/cases/{case_id}/ticket")
+async def open_ticket(case_id: str):
+    """Open an osTicket ticket for this case ON ANALYST REQUEST (manual queue)."""
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    if case.get("osticket_ticket_id"):
+        return {"ok": True, "ticket_id": case["osticket_ticket_id"], "already": True}
+    try:
+        from osticket_bridge import export_single
+    except Exception as exc:
+        return {"ok": False, "error": f"osTicket bridge unavailable: {exc}"}
+    ticket_id, error = export_single(case_id)
+    if ticket_id is None:
+        return {"ok": False, "error": error or "osTicket export failed"}
+    _log_action(case_id, "TICKET_OPENED", note=f"osTicket #{ticket_id}")
+    return {"ok": True, "ticket_id": ticket_id}
 
 
 # ---------------------------------------------------------------------------
@@ -867,7 +1156,7 @@ async def hunt_create_behavior(payload: dict):
             "source":        "HUNT",
             "hunt_template": payload.get("hunt_template"),
             "hunt_context":  payload.get("hunt_context"),
-            "timestamp":     datetime.utcnow().isoformat() + "Z",
+            "timestamp":     datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "fire_reasons":  [f"Hunt result from {payload.get('hunt_template', 'unknown')}"],
         }
 
@@ -983,7 +1272,7 @@ escalate should be true if severity is HIGH or CRITICAL, false otherwise."""
             "summary":      briefing.get("summary"),
             "next_steps":   briefing.get("next_steps", []),
             "escalate":     briefing.get("escalate", False),
-            "generated_at": datetime.utcnow().isoformat() + "Z",
+            "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "model":        "local-ollama/qwen2.5:7b"
         }
         es.index(index="lynx-briefings", document=doc)
@@ -999,19 +1288,71 @@ escalate should be true if severity is HIGH or CRITICAL, false otherwise."""
 # ---------------------------------------------------------------------------
 @app.get("/api/brief/{behavior_id}")
 async def get_brief(behavior_id: str):
-    """Fetch the most recent cached LLM briefing from lynx-briefings."""
+    """Fetch the most recent cached LLM briefing from lynx-briefings.
+
+    Resolve by document id first (the frontend sends the _id), then by the
+    behavior_id field — archived imports carry garbled field values.
+    """
     try:
         resp = es.search(
             index="lynx-briefings",
             body={
                 "size": 1,
-                "query": {"term": {"behavior_id.keyword": behavior_id}},
+                "query": {"ids": {"values": [behavior_id]}},
                 "sort": [{"generated_at": {"order": "desc"}}]
             }
         )
         hits = resp["hits"]["hits"]
         if not hits:
-            return {"ok": False, "error": "No briefing cached"}
+            resp = es.search(
+                index="lynx-briefings",
+                body={
+                    "size": 1,
+                    "query": {"term": {"behavior_id.keyword": behavior_id}},
+                    "sort": [{"generated_at": {"order": "desc"}}]
+                }
+            )
+            hits = resp["hits"]["hits"]
+        if not hits:
+            # No cached briefing: build the deterministic one from the behavior doc.
+            bresp = es.search(
+                index="lynx-behaviors",
+                body={
+                    "size": 1,
+                    "query": {"ids": {"values": [behavior_id]}},
+                }
+            )
+            bhits = bresp["hits"]["hits"]
+            if not bhits:
+                bresp = es.search(
+                    index="lynx-behaviors",
+                    body={
+                        "size": 1,
+                        "query": {"term": {"behavior_id.keyword": behavior_id}},
+                    }
+                )
+                bhits = bresp["hits"]["hits"]
+            if not bhits:
+                return {"ok": False, "error": "No briefing cached"}
+            b = bhits[0]["_source"]
+            cmd = (b.get("command_line") or "").strip()
+            cmd_line = f" Observed command line: {cmd}." if cmd else ""
+            sev = b.get("severity", "unknown").upper()
+            reasons = b.get("fire_reasons") or []
+            why = f" Detection reasons: {'; '.join(reasons)}." if reasons else ""
+            return {"ok": True, "briefing": {
+                "summary": (f"{b.get('description', 'Suspicious behavior')} on {b.get('host', 'unknown host')} — "
+                            f"tactic {b.get('tactic', 'unknown')}, MITRE {b.get('mitre_technique', 'n/a')}, "
+                            f"severity {sev}.{why}{cmd_line}"),
+                "next_steps": [
+                    "Validate: is this process legitimate or the attack pattern?",
+                    "Scope: check the process tree for the parent-child chain",
+                    "Context: read the MITRE technique and the similar past cases",
+                    "Correlate: pull the network telemetry for the same window",
+                    "Act: escalate, contain, or document and close",
+                ],
+                "escalate": sev in ("HIGH", "CRITICAL"),
+            }}
         return {"ok": True, "briefing": hits[0]["_source"]}
     except Exception as e:
         return {"ok": False, "error": str(e)}

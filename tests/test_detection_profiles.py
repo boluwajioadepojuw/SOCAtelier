@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "lynx"))
+sys.path.insert(0, str(ROOT / "lynx" / "detect_signal_detector"))
 
 from signal_detector import DETECTION_PROFILES, match_profile  # noqa: E402
 from signal_detector import match_linux_profile  # noqa: E402

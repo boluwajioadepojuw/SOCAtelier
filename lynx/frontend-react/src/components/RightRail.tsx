@@ -1,183 +1,12 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
 // fetchNetworkContext now imported from api.ts — single source of truth.
 // Previously defined as a local function here and duplicated in CrossLayerTab.tsx.
-import { fetchBriefing, fetchCaseSummary, fetchNetworkContext } from "../api"
-import type { Case, NetworkEvent, SuricataAlert } from "../types"
+import { fetchBriefing, fetchCases, fetchCaseSummary, fetchNetworkContext, fetchSimilarCases } from "../api"
+import WorkflowPanel from "./WorkflowPanel"
+import type { NetworkEvent, SuricataAlert } from "../types"
 
 const TABS = ["Intel", "Entities", "Actions"]
-
-interface ActionBody {
-  action: string
-  case_id: string
-  behavior_id: string | null
-  actor: string
-  note?: string
-}
-
-interface ActionsPanelProps { selectedCase: Case }
-
-function errorMessage(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
-}
-
-function ActionsPanel({ selectedCase }: ActionsPanelProps) {
-  const [open, setOpen] = useState<string | null>(null)
-  const [noteText, setNoteText] = useState("")
-  const [ipText, setIpText] = useState("")
-  const [status, setStatus] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  async function submit(action: string) {
-    setLoading(true)
-    setStatus(null)
-    try {
-      // Case-level actions correctly pass behavior_id as null.
-      // Previously passed selectedCase.case_id as behavior_id — wrong field.
-      // behavior_id is only relevant for behavior-level actions, not case closures.
-      const body: ActionBody = {
-        action,
-        case_id: selectedCase.case_id,
-        behavior_id: null,
-        actor: "analyst",
-      }
-      if (action === "NOTE")     body.note = noteText
-      if (action === "BLOCK_IP") body.note = ipText
-      const res = await fetch("/api/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-      const data = await res.json()
-      if (!data.ok) throw new Error(data.error || "failed")
-      setStatus("ok")
-      setOpen(null)
-      setNoteText("")
-      setIpText("")
-    } catch (e) {
-      setStatus("Error: " + errorMessage(e))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const btn = (label: string, key: string, col: string, bg: string, border: string) => (
-    <button onClick={() => setOpen(open === key ? null : key)} style={{
-      display: "flex", alignItems: "center", justifyContent: "space-between",
-      padding: "7px 8px", borderRadius: 3, cursor: "pointer",
-      border: `1px solid ${open === key ? border : "var(--ln2)"}`,
-      background: open === key ? bg : "transparent",
-      color: open === key ? col : "var(--t2)",
-      fontSize: 10, textAlign: "left", width: "100%", marginBottom: 3,
-      fontFamily: "inherit", transition: "all 0.1s",
-    }}>
-      <span>{label}</span>
-      <span style={{ fontSize: 9, color: "var(--t4)" }}>{open === key ? "▲" : "▼"}</span>
-    </button>
-  )
-
-  const inputStyle: React.CSSProperties = {
-    width: "100%", background: "var(--bg3)", border: "1px solid var(--ln2)",
-    borderRadius: 3, color: "var(--t1)", fontSize: 10, padding: "5px 8px",
-    fontFamily: "var(--mono)", outline: "none", marginBottom: 6,
-  }
-
-  const submitBtn = (label: string, action: string, col: string) => (
-    <button onClick={() => submit(action)} disabled={loading} style={{
-      padding: "5px 12px", background: "transparent", border: `1px solid ${col}`,
-      borderRadius: 3, color: col, fontSize: 10, cursor: "pointer",
-      opacity: loading ? 0.5 : 1, fontFamily: "inherit",
-    }}>{loading ? "Submitting..." : label}</button>
-  )
-
-  return (
-    <div>
-      {/* ── Case actions ── */}
-      <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 8 }}>Case actions</div>
-
-      {btn("Escalate case", "escalate", "var(--red)", "var(--red2)", "var(--red3)")}
-      {open === "escalate" && (
-        <div style={{ background: "var(--bg3)", border: "1px solid var(--red3)", borderRadius: 3, padding: "8px 10px", marginBottom: 6, marginTop: -2 }}>
-          <div style={{ fontSize: 9, color: "var(--t2)", marginBottom: 8, lineHeight: 1.5 }}>
-            Escalate <strong style={{ color: "var(--red)" }}>{selectedCase.case_id}</strong> to Tier 2. This will be logged in the Actions trail.
-          </div>
-          {submitBtn("Confirm escalate", "ESCALATE", "var(--red)")}
-        </div>
-      )}
-
-      {btn("Add note", "note", "var(--amb)", "var(--amb2)", "var(--amb3)")}
-      {open === "note" && (
-        <div style={{ background: "var(--bg3)", border: "1px solid var(--amb3)", borderRadius: 3, padding: "8px 10px", marginBottom: 6, marginTop: -2 }}>
-          <textarea
-            value={noteText}
-            onChange={e => setNoteText(e.target.value)}
-            placeholder="Investigation note..."
-            rows={3}
-            style={{ ...inputStyle, resize: "vertical" }}
-          />
-          {submitBtn("Save note", "NOTE", "var(--amb)")}
-        </div>
-      )}
-
-      {btn("Block IP", "blockip", "var(--t2)", "var(--bg4)", "var(--ln3)")}
-      {open === "blockip" && (
-        <div style={{ background: "var(--bg3)", border: "1px solid var(--ln2)", borderRadius: 3, padding: "8px 10px", marginBottom: 6, marginTop: -2 }}>
-          <input
-            value={ipText}
-            onChange={e => setIpText(e.target.value)}
-            placeholder="e.g. 10.77.20.10"
-            style={inputStyle}
-          />
-          {submitBtn("Log block", "BLOCK_IP", "var(--t2)")}
-        </div>
-      )}
-
-      {/* ── Closure states ── */}
-      <div style={{ height: 1, background: "var(--ln2)", margin: "10px 0 8px" }} />
-      <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 8 }}>Close case</div>
-
-      {btn("Mark resolved", "resolved", "var(--teal)", "var(--teal2)", "var(--teal3)")}
-      {open === "resolved" && (
-        <div style={{ background: "var(--bg3)", border: "1px solid var(--teal3)", borderRadius: 3, padding: "8px 10px", marginBottom: 6, marginTop: -2 }}>
-          <div style={{ fontSize: 9, color: "var(--t2)", marginBottom: 8, lineHeight: 1.5 }}>
-            Mark <strong style={{ color: "var(--teal)" }}>{selectedCase.case_id}</strong> as resolved. No further action required.
-          </div>
-          {submitBtn("Confirm resolved", "RESOLVED", "var(--teal)")}
-        </div>
-      )}
-
-      {btn("Confirmed malicious", "confirmed", "var(--red)", "var(--red2)", "var(--red3)")}
-      {open === "confirmed" && (
-        <div style={{ background: "var(--bg3)", border: "1px solid var(--red3)", borderRadius: 3, padding: "8px 10px", marginBottom: 6, marginTop: -2 }}>
-          <div style={{ fontSize: 9, color: "var(--t2)", marginBottom: 8, lineHeight: 1.5 }}>
-            Confirm <strong style={{ color: "var(--red)" }}>{selectedCase.case_id}</strong> as a true positive malicious incident.
-          </div>
-          {submitBtn("Confirm malicious", "CONFIRMED_MALICIOUS", "var(--red)")}
-        </div>
-      )}
-
-      {btn("False positive", "fp", "var(--grn)", "var(--grn2)", "var(--grn3)")}
-      {open === "fp" && (
-        <div style={{ background: "var(--bg3)", border: "1px solid var(--grn3)", borderRadius: 3, padding: "8px 10px", marginBottom: 6, marginTop: -2 }}>
-          <div style={{ fontSize: 9, color: "var(--t2)", marginBottom: 8, lineHeight: 1.5 }}>
-            Dismiss <strong style={{ color: "var(--grn)" }}>{selectedCase.case_id}</strong> as a false positive. Detection rules may need tuning.
-          </div>
-          {submitBtn("Confirm false positive", "FALSE_POSITIVE", "var(--grn)")}
-        </div>
-      )}
-
-      {status === "ok" && (
-        <div style={{ fontSize: 9, color: "var(--grn)", fontFamily: "var(--mono)", marginTop: 6, padding: "4px 8px", background: "var(--grn2)", borderRadius: 3 }}>
-          Action logged successfully
-        </div>
-      )}
-      {status && status !== "ok" && (
-        <div style={{ fontSize: 9, color: "var(--red)", fontFamily: "var(--mono)", marginTop: 6 }}>{status}</div>
-      )}
-    </div>
-  )
-}
 
 interface BriefingData {
   briefing?: { summary: string; next_steps: string[]; escalate: boolean }
@@ -186,9 +15,36 @@ interface BriefingData {
   escalate?: boolean
 }
 
+function caseAge(createdAt?: string): string {
+  if (!createdAt) return "age unknown"
+  const then = new Date(createdAt).getTime()
+  if (isNaN(then)) return "age unknown"
+  const diff = Date.now() - then
+  const d = Math.floor(diff / 86400000)
+  const h = Math.floor((diff % 86400000) / 3600000)
+  const m = Math.floor((diff % 3600000) / 60000)
+  if (d > 0) return `${d}d ${h}h open`
+  if (h > 0) return `${h}h ${m}m open`
+  return `${m}m open`
+}
+
 function BriefingPanel({ data }: { data: BriefingData | undefined }) {
   const b = data?.briefing || data
   const steps: string[] = Array.isArray(b?.next_steps) ? b.next_steps : []
+  const { setActiveRailTab, setActiveView } = useLynx()
+  const runStep = (i: number) => {
+    if (i === 3) {
+      // "Correlate" -> open the network context tab
+      setActiveRailTab(1)
+    } else if (i === 4) {
+      // "Act" -> open the actions (the right rail stays, the closure states are here)
+      setActiveRailTab(0)
+    } else {
+      // Validate / Scope / Context -> focus the investigation view
+      setActiveView("investigation")
+      setActiveRailTab(0)
+    }
+  }
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
@@ -203,26 +59,34 @@ function BriefingPanel({ data }: { data: BriefingData | undefined }) {
         {b?.summary}
       </div>
       <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 5 }}>
-        Next steps
+        Playbook — click a step to run it
       </div>
       {steps.map((step: string, i: number) => (
-        <div key={i} style={{ display: "flex", gap: 5, marginBottom: 4 }}>
+        <button key={i} onClick={() => runStep(i)}
+          title="Run this playbook step"
+          style={{
+            display: "flex", gap: 6, marginBottom: 4, width: "100%", textAlign: "left",
+            background: i === 0 ? "var(--bg4)" : "transparent", border: "1px solid var(--ln)",
+            borderRadius: 4, padding: "6px 8px", cursor: "pointer",
+            color: i === 0 ? "var(--t1)" : "var(--t2)", fontFamily: "inherit",
+          }}>
           <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", flexShrink: 0, marginTop: 1 }}>0{i + 1}</span>
-          <span style={{ fontSize: 10, color: i === 0 ? "var(--t1)" : "var(--t2)", lineHeight: 1.4 }}>{step}</span>
-        </div>
+          <span style={{ fontSize: 10, lineHeight: 1.4 }}>{step}</span>
+        </button>
       ))}
     </>
   )
 }
 
 export default function RightRail() {
-  const { selectedCase, selectedBehavior, activeRailTab, setActiveRailTab } = useLynx()
+  const { selectedCase, selectedBehavior, activeRailTab, setActiveRailTab, setSelectedCase } = useLynx()
 
   const briefQuery = useQuery({
     queryKey: ["brief", selectedBehavior?.behavior_id],
     queryFn: () => fetchBriefing(selectedBehavior!.behavior_id),
     enabled: !!(selectedBehavior?.behavior_id) && selectedBehavior.behavior_id.length > 0 && activeRailTab === 0,
     staleTime: Infinity,
+    retry: false,
   })
 
   const summaryQuery = useQuery({
@@ -232,11 +96,20 @@ export default function RightRail() {
     staleTime: Infinity,
   })
 
+  const similarQuery = useQuery({
+    queryKey: ["similar_cases", selectedBehavior?.behavior_id],
+    queryFn: () => fetchSimilarCases(selectedBehavior!.behavior_id),
+    enabled: !!(selectedBehavior?.behavior_id) && activeRailTab === 0,
+    staleTime: 60000,
+    retry: false,
+  })
+
   const networkQuery = useQuery({
     queryKey: ["network_context", selectedBehavior?.behavior_id],
     queryFn: () => fetchNetworkContext(selectedBehavior!.behavior_id),
     enabled: !!(selectedBehavior?.behavior_id) && activeRailTab === 1,
     staleTime: 60000,
+    retry: false,
   })
 
   return (
@@ -269,9 +142,9 @@ export default function RightRail() {
             )}
 
             <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, marginTop: 8 }}>
-              <div style={{ width: 4, height: 4, borderRadius: "50%", background: "var(--red)" }} />
+              <div style={{ width: 4, height: 4, borderRadius: "50%", background: selectedCase?.status === "OPEN" ? "var(--red)" : "var(--teal)" }} />
               <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>
-                {selectedCase ? `${selectedCase.status.toUpperCase()} · risk ${selectedCase.risk_score.toLocaleString()}` : "no case selected"}
+                {selectedCase ? `${selectedCase.status.toUpperCase()} · risk ${selectedCase.risk_score.toLocaleString()} · ${caseAge(selectedCase.created_at)}` : "no case selected"}
               </span>
             </div>
 
@@ -279,6 +152,39 @@ export default function RightRail() {
               <BriefingPanel data={briefQuery.data} />
             ) : selectedBehavior && selectedBehavior.behavior_id && briefQuery.isLoading ? (
               <div style={{ fontSize: 10, color: "var(--t3)", marginTop: 10 }}>Loading briefing...</div>
+            ) : selectedBehavior && selectedBehavior.behavior_id && briefQuery.isError ? (
+              <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
+                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>Detection fields</div>
+                {[
+                  ["Detection", selectedBehavior.description || "unknown"],
+                  ...(selectedBehavior.process_name ? [["Process", selectedBehavior.process_name]] : []),
+                  ["Command line", selectedBehavior.command_line || "none"],
+                  ["Tactic", selectedBehavior.tactic || "unknown"],
+                  ["Severity", selectedBehavior.severity || "unknown"],
+                  ["Host", selectedBehavior.host || (selectedCase?.grouped_by?.shared_host as string) || "unknown"],
+                ].map(([k, v]) => (
+                  <div key={k} style={{ display: "flex", gap: 8, marginBottom: 3 }}>
+                    <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", width: 80, flexShrink: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>{k}</span>
+                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
+                  </div>
+                ))}
+                <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
+                  {selectedBehavior.mitre_technique && (
+                    <a href={"https://attack.mitre.org/techniques/" + selectedBehavior.mitre_technique}
+                      target="_blank" rel="noreferrer" title="Open the technique in MITRE ATT&CK"
+                      style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", textDecoration: "none",
+                        border: "1px solid var(--ln)", borderRadius: 4, padding: "4px 8px", background: "var(--bg4)" }}>
+                      MITRE {selectedBehavior.mitre_technique} ↗
+                    </a>
+                  )}
+                  <a href="http://localhost:5601/app/discover" target="_blank" rel="noreferrer"
+                    title="Open the raw telemetry in Kibana Discover"
+                    style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)", textDecoration: "none",
+                      border: "1px solid var(--ln)", borderRadius: 4, padding: "4px 8px", background: "var(--bg4)" }}>
+                    Kibana raw events ↗
+                  </a>
+                </div>
+              </div>
             ) : !selectedBehavior && selectedCase && summaryQuery.data ? (
               <>
                 <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>
@@ -288,9 +194,27 @@ export default function RightRail() {
                   {summaryQuery.data}
                 </div>
                 <div style={{ marginTop: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>
-                  Click a process node to get behavior-level AI briefing.
+                  Click a process node to get the behavior briefing.
                 </div>
               </>
+            ) : selectedBehavior ? (
+              // Stub node (no behavior record matched) — show the raw
+              // process data observed in the telemetry window instead of
+              // leaving the panel empty.
+              <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
+                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>Raw process</div>
+                {[
+                  ["Process", selectedBehavior.process_name || "unknown"],
+                  ["Path", selectedBehavior.image || "unknown"],
+                  ["Command line", selectedBehavior.command_line || "none"],
+                  ...(selectedBehavior.timestamp ? [["Observed", selectedBehavior.timestamp]] : []),
+                ].map(([k, v]) => (
+                  <div key={k} style={{ display: "flex", gap: 8, marginBottom: 3 }}>
+                    <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", width: 80, flexShrink: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>{k}</span>
+                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
+                  </div>
+                ))}
+              </div>
             ) : (
               <div style={{ fontSize: 10, color: "var(--t3)", marginTop: 10 }}>
                 {selectedCase ? "Loading..." : "Select a case from the queue to begin."}
@@ -314,7 +238,7 @@ export default function RightRail() {
                 : []),
               ["◈", `${selectedCase.behavior_count} behaviors`, "count"],
               ["◈", `risk ${selectedCase.risk_score.toLocaleString()}`, "score"],
-              ["◈", selectedCase.grouped_by.shared_host || "desktop-mm1rem9", "host"],
+              ["◈", selectedCase.grouped_by.shared_host || "unknown host", "host"],
             ].map(([icon, val, type]) => (
               <div
                 key={String(type)}
@@ -331,6 +255,34 @@ export default function RightRail() {
                 </div>
               </div>
             ))}
+
+            {/* Similar cases — pattern recognition for the L1 */}
+            {selectedBehavior?.behavior_id && similarQuery.data?.similar && similarQuery.data.similar.length > 0 && (
+              <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
+                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--teal)", textTransform: "uppercase", marginBottom: 5 }}>
+                  Similar cases — same technique before
+                </div>
+                {similarQuery.data.similar.map((s: { case_id: string; count: number; last_seen: string }) => (
+                  <button key={s.case_id}
+                    onClick={async () => {
+                      try {
+                        const all = await fetchCases()
+                        const c = all.find((x: { case_id: string }) => x.case_id === s.case_id)
+                        if (c) setSelectedCase(c)
+                      } catch { /* keep the panel quiet */ }
+                    }}
+                    title="Open this past case"
+                    style={{
+                      display: "flex", justifyContent: "space-between", gap: 8, width: "100%",
+                      background: "transparent", border: "none", cursor: "pointer",
+                      padding: "4px 2px", textAlign: "left", fontFamily: "inherit",
+                    }}>
+                    <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t2)" }}>{s.case_id}</span>
+                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>{s.count} behaviors</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Hint shown when no behavior is selected.
                 Guides analyst to click a process node to load network context. */}
@@ -349,6 +301,14 @@ export default function RightRail() {
               if (networkQuery.isLoading) return (
                 <div style={{ marginTop: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>
                   Loading network context...
+                </div>
+              )
+              if (networkQuery.isError) return (
+                <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
+                  <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 3 }}>
+                    Network · no context
+                  </div>
+                  <div style={{ fontSize: 9, color: "var(--t3)" }}>No network telemetry for this process.</div>
                 </div>
               )
               if (!nd?.has_network_data) return (
@@ -429,7 +389,7 @@ export default function RightRail() {
         )}
 
         {activeRailTab === 2 && selectedCase && (
-          <ActionsPanel selectedCase={selectedCase} />
+          <WorkflowPanel selectedCase={selectedCase} />
         )}
 
         {activeRailTab === 2 && !selectedCase && (

@@ -272,10 +272,12 @@ def run_once():
     groups = group_behaviors(behavior_docs)
     
     # Filter out groups that don't meet signal thresholds.
-    # MIN_CASE_SIZE=5: noise bursts (1-4 behaviors) don't form cases.
-    # MIN_TACTICS=2: single-tactic spam (pure DISCOVERY flood) doesn't form a case.
+    # MIN_CASE_SIZE=3: single/twin stray behaviors don't form cases.
+    # MIN_TACTICS=1: a single-tactic burst is still a case (multi-tactic
+    #   chains are common but not required).
     # is_dense: at least 3 events within 2 minutes — burst vs slow scatter.
-    # cooldown: 15min per host — prevents one burst spawning multiple cases.
+    # cooldown: 120s per host — prevents one burst spawning multiple cases
+    #   across consecutive 60s polling cycles.
     MIN_CASE_SIZE = 3
     MIN_TACTICS   = 1
     COOLDOWN_SECS = 120  # 2 minutes

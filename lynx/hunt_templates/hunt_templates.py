@@ -1,12 +1,14 @@
 """
 hunt_templates.py — Lynx Hunt Workbench Engine
 
-Seven ES|QL hunt templates targeting raw Sysmon telemetry.
+Ten ES|QL hunt templates: seven over raw Windows Sysmon telemetry and
+three over the Elastic Defend (ECS) Linux indices.
 Each template is a parameterized ES|QL query that the analyst
 can run from Screen 4, optionally refined by the built-in hunt co-pilot.
 
-Index:  logs-winlog.winlog-default  (raw Sysmon EID 1/3/11/13)
-Fields: winlog.event_data.* + host.name + @timestamp
+Windows index: logs-winlog.winlog-default (raw Sysmon EID 1/3/11/13)
+Linux indices: logs-endpoint.events.process-* / file-* / network-*
+Fields: winlog.event_data.* / process.* / file.* + host.name + @timestamp
 
 Template catalogue:
   HT-01  Rare parent-child pairs         — unusual process spawn relationships
@@ -16,6 +18,9 @@ Template catalogue:
   HT-05  Registry run key writes         — EID 13 persistence via RunKey
   HT-06  Credential access tools         — mimikatz, procdump, pwdump (EID 1 only)
   HT-07  High-frequency child spawning   — process spawning >N children (pivot point)
+  HT-08  Linux encoded payloads          — base64 chains in shell/python args
+  HT-09  Linux persistence file writes   — cron / systemd / authorized_keys
+  HT-10  Linux outbound by process       — Defend network events per process
 
 Usage:
     from hunt_templates import run_hunt

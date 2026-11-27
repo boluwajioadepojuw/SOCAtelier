@@ -2,7 +2,9 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lynx"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lynx" / "group_case_grouper"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lynx" / "hunt_templates"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lynx" / "tree_process_tree_builder"))
 
 import case_grouper
 import hunt_templates

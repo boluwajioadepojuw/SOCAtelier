@@ -73,6 +73,59 @@ const LYNX_PROFILES: Array<{
 ]
 
 // ─── Elastic/Sysmon rules — upstream detection engine ─────────────────────────
+// ─── Lynx Linux behavioral signal profiles (mirrors linux_profiles.py) ─────
+const LINUX_PROFILES: Array<{
+  id: string; technique: string; tactic: string; description: string;
+  confidence: 'high' | 'medium' | 'low'; behavior_class: string
+}> = [
+  { id: "linux_bash_shell", technique: "T1059.004", tactic: "EXECUTION", description: "Shell Command Execution (bash -c)", confidence: "low", behavior_class: "execution" },
+  { id: "linux_ssh_attempt", technique: "T1021.004", tactic: "LATERAL_MOVEMENT", description: "SSH Login Attempt (non-interactive)", confidence: "medium", behavior_class: "lateral_movement" },
+  { id: "linux_port_probe", technique: "T1046", tactic: "DISCOVERY", description: "Port Scan Attempt (nc)", confidence: "low", behavior_class: "discovery" },
+  { id: "linux_python_exec", technique: "T1059.006", tactic: "EXECUTION", description: "Python One-Liner Execution", confidence: "medium", behavior_class: "execution" },
+  { id: "linux_curl_bash_pipe", technique: "T1059.004", tactic: "EXECUTION", description: "Remote Script Piped into Shell", confidence: "high", behavior_class: "execution" },
+  { id: "linux_base64_decode", technique: "T1027", tactic: "DEFENSE_EVASION", description: "Base64 Decode in Shell", confidence: "medium", behavior_class: "evasion" },
+  { id: "linux_curl_wget_download", technique: "T1105", tactic: "EXECUTION", description: "File Download via curl or wget", confidence: "medium", behavior_class: "execution" },
+  { id: "linux_certutil_download", technique: "T1105", tactic: "EXECUTION", description: "Certutil Download or Decode", confidence: "high", behavior_class: "execution" },
+  { id: "linux_reverse_shell", technique: "T1059.004", tactic: "EXECUTION", description: "Netcat or Socat Reverse Shell", confidence: "high", behavior_class: "execution" },
+  { id: "linux_crontab_edit", technique: "T1053.003", tactic: "PERSISTENCE", description: "Crontab Modified", confidence: "high", behavior_class: "persistence" },
+  { id: "linux_cron_file_drop", technique: "T1053.003", tactic: "PERSISTENCE", description: "File Written to System Cron Directories", confidence: "high", behavior_class: "persistence" },
+  { id: "linux_systemd_unit_create", technique: "T1543.002", tactic: "PERSISTENCE", description: "New Systemd Unit Created", confidence: "high", behavior_class: "persistence" },
+  { id: "linux_systemctl_enable", technique: "T1543.002", tactic: "PERSISTENCE", description: "Service Enabled via systemctl", confidence: "medium", behavior_class: "persistence" },
+  { id: "linux_user_created", technique: "T1136.001", tactic: "PERSISTENCE", description: "Local User Account Created", confidence: "high", behavior_class: "persistence" },
+  { id: "linux_authorized_keys_write", technique: "T1098.004", tactic: "PERSISTENCE", description: "SSH Authorized Keys Modified", confidence: "high", behavior_class: "persistence" },
+  { id: "linux_shell_config_write", technique: "T1546.004", tactic: "PERSISTENCE", description: "Shell Configuration File Modified", confidence: "medium", behavior_class: "persistence" },
+  { id: "linux_init_script_drop", technique: "T1037.004", tactic: "PERSISTENCE", description: "Init Script Dropped", confidence: "high", behavior_class: "persistence" },
+  { id: "linux_whoami", technique: "T1033", tactic: "DISCOVERY", description: "System Owner/User Discovery", confidence: "low", behavior_class: "recon" },
+  { id: "linux_system_info", technique: "T1082", tactic: "DISCOVERY", description: "System Information Discovery", confidence: "low", behavior_class: "recon" },
+  { id: "linux_network_config", technique: "T1016", tactic: "DISCOVERY", description: "Network Configuration Discovery", confidence: "low", behavior_class: "recon" },
+  { id: "linux_network_connections", technique: "T1049", tactic: "DISCOVERY", description: "Network Connections Discovery", confidence: "low", behavior_class: "recon" },
+  { id: "linux_process_discovery", technique: "T1057", tactic: "DISCOVERY", description: "Process Discovery via ps", confidence: "low", behavior_class: "recon" },
+  { id: "linux_account_enum", technique: "T1087.001", tactic: "DISCOVERY", description: "Local Account Enumeration", confidence: "medium", behavior_class: "recon" },
+  { id: "linux_sudo_list", technique: "T1548.003", tactic: "PRIVILEGE_ESCALATION", description: "Sudo Rights Enumeration", confidence: "medium", behavior_class: "recon" },
+  { id: "linux_file_discovery", technique: "T1083", tactic: "DISCOVERY", description: "File and Directory Discovery via find", confidence: "low", behavior_class: "recon" },
+  { id: "linux_ping_sweep", technique: "T1018", tactic: "DISCOVERY", description: "Remote System Discovery via Ping", confidence: "low", behavior_class: "recon" },
+  { id: "linux_tcpdump", technique: "T1040", tactic: "DISCOVERY", description: "Packet Capture via tcpdump", confidence: "medium", behavior_class: "recon" },
+  { id: "linux_nmap", technique: "T1046", tactic: "DISCOVERY", description: "Network Scan via nmap", confidence: "high", behavior_class: "recon" },
+  { id: "linux_shadow_read", technique: "T1003.008", tactic: "CREDENTIAL_ACCESS", description: "Read of /etc/shadow", confidence: "high", behavior_class: "credential_access" },
+  { id: "linux_mimipenguin", technique: "T1003.007", tactic: "CREDENTIAL_ACCESS", description: "Mimipenguin Credential Dumping", confidence: "high", behavior_class: "credential_access" },
+  { id: "linux_ptrace_attach", technique: "T1055.008", tactic: "PRIVILEGE_ESCALATION", description: "Process Injection via ptrace Attach", confidence: "medium", behavior_class: "credential_access" },
+  { id: "linux_history_dump", technique: "T1552.003", tactic: "CREDENTIAL_ACCESS", description: "Shell History Read", confidence: "medium", behavior_class: "credential_access" },
+  { id: "linux_ssh_key_read", technique: "T1552.004", tactic: "CREDENTIAL_ACCESS", description: "Private SSH Key Read", confidence: "high", behavior_class: "credential_access" },
+  { id: "linux_firewall_disable", technique: "T1562.004", tactic: "DEFENSE_EVASION", description: "Firewall Disabled or Flushed", confidence: "high", behavior_class: "evasion" },
+  { id: "linux_selinux_disable", technique: "T1562.001", tactic: "DEFENSE_EVASION", description: "SELinux Set to Permissive", confidence: "high", behavior_class: "evasion" },
+  { id: "linux_security_service_stop", technique: "T1562.001", tactic: "DEFENSE_EVASION", description: "Security Service Stopped", confidence: "high", behavior_class: "evasion" },
+  { id: "linux_hidden_file", technique: "T1564.001", tactic: "DEFENSE_EVASION", description: "File Hidden as Dotfile", confidence: "low", behavior_class: "evasion" },
+  { id: "linux_chattr", technique: "T1222.002", tactic: "DEFENSE_EVASION", description: "File Attributes Modified via chattr", confidence: "medium", behavior_class: "evasion" },
+  { id: "linux_log_cleanup", technique: "T1070.002", tactic: "DEFENSE_EVASION", description: "Log Files Deleted or Vacuumed", confidence: "high", behavior_class: "evasion" },
+  { id: "linux_history_clear", technique: "T1070.003", tactic: "DEFENSE_EVASION", description: "Shell History Cleared", confidence: "medium", behavior_class: "evasion" },
+  { id: "linux_archive_files", technique: "T1560.001", tactic: "COLLECTION", description: "Files Archived for Collection", confidence: "low", behavior_class: "collection" },
+  { id: "linux_curl_upload", technique: "T1048", tactic: "EXFILTRATION", description: "Curl or Wget Outbound Data Transfer", confidence: "medium", behavior_class: "exfiltration" },
+  { id: "linux_rm_rf", technique: "T1485", tactic: "IMPACT", description: "Recursive Delete of Filesystem", confidence: "high", behavior_class: "impact" },
+  { id: "linux_dd_destruction", technique: "T1485", tactic: "IMPACT", description: "Disk Overwrite via dd", confidence: "high", behavior_class: "impact" },
+  { id: "linux_shutdown", technique: "T1529", tactic: "IMPACT", description: "System Shutdown or Reboot", confidence: "low", behavior_class: "impact" },
+  { id: "linux_binary_dropped_tmp", technique: "T1105", tactic: "EXECUTION", description: "Binary Dropped in Temp Location", confidence: "medium", behavior_class: "execution" },
+]
+
 // These are real rules exported from Kibana. Lynx does not own these detections.
 // Source: rules exported from Elastic Security (Sysmon + Suricata).
 const ELASTIC_TECHNIQUES: Record<string, { count: number; description: string }> = {
@@ -188,16 +241,18 @@ function dedupeTechniques(profiles: typeof LYNX_PROFILES) {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function CoverageMap() {
-  const lynxUnique    = dedupeTechniques(LYNX_PROFILES)
-  const lynxCount     = LYNX_PROFILES.length
+  const allProfiles   = [...LYNX_PROFILES, ...LINUX_PROFILES]
+  const lynxUnique    = dedupeTechniques(allProfiles)
+  const lynxCount     = allProfiles.length
   const techniqueCount = lynxUnique.length
-  const elasticCount   = 100
+  const elasticCount   = 97
   const lynxGrouped   = groupByTactic(LYNX_PROFILES)
+  const linuxGrouped  = groupByTactic(LINUX_PROFILES)
   const elasticTids    = new Set(Object.keys(ELASTIC_TECHNIQUES))
 
-  const highCount   = LYNX_PROFILES.filter(p => p.confidence === "high").length
-  const mediumCount = LYNX_PROFILES.filter(p => p.confidence === "medium").length
-  const lowCount    = LYNX_PROFILES.filter(p => p.confidence === "low").length
+  const highCount   = allProfiles.filter(p => p.confidence === "high").length
+  const mediumCount = allProfiles.filter(p => p.confidence === "medium").length
+  const lowCount    = allProfiles.filter(p => p.confidence === "low").length
 
   return (
     <div style={{
@@ -220,7 +275,7 @@ export default function CoverageMap() {
       <div style={{ display: "flex", gap: 10 }}>
         {[
           { label: "Elastic Rules",          value: elasticCount,   sub: "Sysmon · Suricata",           color: "var(--teal)" },
-          { label: "Lynx Signal Profiles",  value: lynxCount,     sub: "EID 1 · 10 · 11 · 13",       color: "var(--amb)"  },
+          { label: "Lynx Signal Profiles",  value: lynxCount,     sub: "44 Windows (EID 1/10/11/13) · 46 Linux (names/args)",       color: "var(--amb)"  },
           { label: "ATT&CK Techniques",      value: techniqueCount, sub: "unique IDs, Lynx layer",     color: "var(--t2)"   },
           { label: "High Confidence",        value: highCount,      sub: "precise signal profiles",     color: "rgba(229,83,75,0.9)" },
           { label: "Medium Confidence",      value: mediumCount,    sub: "context-dependent signals",   color: "rgba(240,140,50,0.9)" },
@@ -244,7 +299,7 @@ export default function CoverageMap() {
       }}>
         {[
           { layer: "Layer 1", title: "Elastic Detection Engine", desc: "Sysmon and Suricata rules. Source of truth for raw detections. Lynx does not own these.", color: "var(--teal)", icon: "◈" },
-          { layer: "Layer 2", title: "Lynx Behavioral Signals", desc: `${lynxCount} profiles across EID 1/10/11/13. Command-line context enrichment. Confidence-weighted. Max 3 per event.`, color: "var(--amb)", icon: "◉" },
+          { layer: "Layer 2", title: "Lynx Behavioral Signals", desc: `${lynxCount} profiles — 44 Windows (EID 1/10/11/13) + 46 Linux (names/args). Command-line context enrichment. Confidence-weighted. Max 3 per event.`, color: "var(--amb)", icon: "◉" },
           { layer: "Layer 3", title: "Cross-Layer Corroboration", desc: "EDR + NDR signal in same ±15min window. Sysmon behavior + Suricata alert = corroborated case. Phase B.", color: "rgba(123,109,212,0.9)", icon: "◎" },
         ].map(({ layer, title, desc, color, icon }, i) => (
           <div key={layer} style={{
@@ -306,6 +361,69 @@ export default function CoverageMap() {
                               flexShrink: 0,
                             }} />
                           {/* Elastic coverage indicator */}
+                          {elasticCovers && (
+                            <span style={{
+                              fontSize: 8, fontFamily: "var(--mono)", color: "var(--teal)",
+                              background: "rgba(70,190,180,0.08)", border: "1px solid rgba(70,190,180,0.2)",
+                              borderRadius: 2, padding: "0 3px",
+                            }}>ES</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 9, color: "var(--t2)", lineHeight: 1.3 }}>{p.description}</div>
+                        <div style={{ fontSize: 8, color: "var(--t4)", fontFamily: "var(--mono)" }}>{p.behavior_class}</div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Tactic grid — Linux profiles grouped by tactic */}
+      <div>
+        <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+          Lynx Linux Behavioral Signals by Tactic (names / args matching)
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {TACTIC_ORDER.map(tactic => {
+            const profiles = linuxGrouped[tactic]
+            if (!profiles || profiles.length === 0) return null
+            return (
+              <div key={"lin-" + tactic} style={{
+                background: TACTIC_COLOR[tactic] || "var(--bg1)",
+                border: "1px solid var(--ln2)", borderRadius: 4,
+                padding: "10px 14px",
+              }}>
+                <div style={{ fontSize: 10, fontWeight: 600, color: "var(--t2)", marginBottom: 8, fontFamily: "var(--mono)", letterSpacing: "0.06em" }}>
+                  {TACTIC_LABEL[tactic] || tactic}
+                  <span style={{ color: "var(--t4)", fontWeight: 400, marginLeft: 8 }}>
+                    {profiles.length} signal{profiles.length !== 1 ? "s" : ""}
+                  </span>
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                  {profiles.map(p => {
+                    const elasticCovers = elasticTids.has(p.technique) || elasticTids.has(p.technique.split(".")[0])
+                    return (
+                      <div key={"lin-" + p.id} style={{
+                        background: "var(--bg1)", border: "1px solid var(--ln2)",
+                        borderRadius: 3, padding: "5px 9px",
+                        display: "flex", flexDirection: "column", gap: 3,
+                        minWidth: 170,
+                      }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <span style={{
+                            fontSize: 9, fontFamily: "var(--mono)", fontWeight: 700,
+                            color: "var(--teal)",
+                          }}>{p.technique}</span>
+                          <span
+                            title={p.confidence}
+                            style={{
+                              width: 5, height: 5, borderRadius: "50%",
+                              background: CONFIDENCE_COLOR[p.confidence],
+                              flexShrink: 0,
+                            }} />
                           {elasticCovers && (
                             <span style={{
                               fontSize: 8, fontFamily: "var(--mono)", color: "var(--teal)",

@@ -218,8 +218,8 @@ def select_root(nodes: list, pid_map: dict) -> str | None:
 # Internal helper — strip ts_dt before returning to API
 # ---------------------------------------------------------------------------
 def _strip_internal_fields(nodes: list) -> list:
-    """Remove ts_dt (internal comparison field) from node dicts before API response."""
-    return [{k: v for k, v in n.items() if k != "ts_dt"} for n in nodes]
+    """Remove ts_dt / pp_name (internal fields) from node dicts before API response."""
+    return [{k: v for k, v in n.items() if k not in ("ts_dt", "pp_name")} for n in nodes]
 
 
 # ---------------------------------------------------------------------------
@@ -342,6 +342,84 @@ def build_process_tree(behavior_id: str, timestamp: str, host: str,
 
 LINUX_TREE_INDEX = "logs-endpoint.events.process-*"
 
+# Linux trees were flooded with kernel/system noise (kthreadd, kworker,
+# systemd units, snapd, the Elastic agent itself). None of these are ever
+# flagged by the detector, so clicking them shows "No behavior record
+# matched". Mirror the Windows builder: keep attack-relevant processes and
+# their parent/child lineage, drop everything else.
+LINUX_INTERESTING = {
+    "bash", "sh", "zsh", "curl", "wget", "python", "python3", "python2",
+    "nc", "netcat", "ncat", "socat", "nmap", "base64", "openssl", "ssh", "scp",
+    "sftp", "crontab", "cron", "systemctl", "service", "useradd", "usermod",
+    "passwd", "chmod", "chown", "chattr", "dd", "tar", "gzip", "git", "find",
+    "grep", "egrep", "zgrep", "sed", "awk", "cat", "head", "tail", "journalctl",
+    "dmesg", "lscpu", "ip", "ss", "netstat", "iptables", "ufw", "whoami", "id",
+    "uname", "env", "strings", "tcpdump", "masscan", "chisel", "perl", "ruby",
+    "php", "node", "timeout", "at", "hostname", "ps", "kill", "pkill", "insmod",
+    "modprobe", "mount", "umount", "sysctl", "w", "last", "lastlog", "faillog",
+    "getent", "sudo", "su", "ping", "traceroute", "ftp", "telnet", "rsync",
+    "busybox", "mkfifo", "nohup", "setsid", "screen", "tmux", "touch", "truncate",
+    "rm", "mv", "cp", "mkdir", "echo", "printf", "xxd", "od", "hexdump", "shred",
+}
+
+LINUX_KERNEL_NOISE_PREFIXES = (
+    "kworker", "ksoftirqd", "rcu_", "migration/", "watchdog/", "idle_inject/",
+    "cpuhp/", "kblockd", "kdevtmpfs", "kcompactd", "khugepaged", "ksmd",
+    "kauditd", "kintegrityd", "kstrp", "kthrotld", "kthreadd", "scsi_", "dm_",
+    "jbd2/", "crypto", "bioset", "writeback", "oom_reaper", "mm_percpu_wq",
+    "kaluad", "krfcommd", "kvm-", "kmpathd", "krpcd", "kpsmoused", "kacpi",
+    "edac-", "ipv6_addrconf", "charger_manager", "deferred_probe", "devfreq_",
+    "genpd_", "irq/", "kjournald", "md", "memcg_", "netns", "nfsiod", "nft",
+    "scsi_eh", "scsi_tmf", "tpm", "uas", "usb-storage", "vhost", "virtio",
+    "zswap", "md_misc",
+)
+
+LINUX_NOISE_NAMES = {
+    "systemd", "systemd-journald", "systemd-logind", "systemd-resolved",
+    "systemd-networkd", "systemd-timesyncd", "systemd-udevd", "systemd-userdbd",
+    "systemd-oomd", "systemd-hostnamed", "systemd-localed", "systemd-timedated",
+    "systemd-user-sessions", "systemd-sleep", "systemd-tmpfiles",
+    "systemd-xdg-autostart-generator", "dbus-daemon", "dbus-broker",
+    "snapd", "unattended-upgr", "packagekitd", "polkitd", "udisksd", "upowerd",
+    "fwupd", "colord", "geoclue", "bluetoothd", "wpa_supplicant", "NetworkManager",
+    "ModemManager", "avahi-daemon", "cupsd", "cups-browsed", "boltd",
+    "switcheroo-control", "rtkit-daemon", "pipewire", "pipewire-pulse",
+    "wireplumber", "pulseaudio", "gdm3", "gdm-wayland-ses", "gnome-shell",
+    "gnome-session-b", "gsd-print", "gsd-color", "gsd-power", "evolution-alarm",
+    "tracker-miner", "nautilus", "xdg-desktop-por", "xdg-document-por",
+    "xdg-permission-", "at-spi-bus-laun", "at-spi2-registr", "ibus-daemon",
+    "ibus-engine", "gvfsd", "goa-daemon", "goa-identity-se", "zeitgeist-datah",
+    "elastic-agent", "elastic-endpoint", "filebeat", "metricbeat", "auditbeat",
+    "packetbeat", "sshd", "dnsmasq", "snapfuse", "update-notifier", "whoopsie",
+    "kerneloops", "apt-check", "dpkg", "apt", "apt-get", "apt-helper",
+    "apt.systemd.daily", "apport", "gpgv", "udevadm", "vboxservice",
+    "VBoxClient", "vboxclient", "VBoxService", "systemd-sysctl",
+}
+
+# The Elastic agent runs its own user/group enumeration (getent | cut,
+# grep/sed over /etc) constantly. Those commands are also used by the attack
+# scenarios, so we can't blocklist the names — instead we prune any subtree
+# whose ancestry passes through an agent process.
+AGENT_SELF_NAMES = {
+    "elastic-agent", "elastic-endpoint", "filebeat", "metricbeat",
+    "auditbeat", "packetbeat", "endpoint-security",
+}
+
+def _is_linux_noise(name: str) -> bool:
+    """True for kernel threads and system housekeeping that never matter."""
+    n = (name or "").lower()
+    if n in LINUX_NOISE_NAMES:
+        return True
+    return n.startswith(LINUX_KERNEL_NOISE_PREFIXES)
+
+def _is_linux_interesting(name: str) -> bool:
+    """True for attack-relevant binaries (or script names)."""
+    n = (name or "").lower()
+    if n in LINUX_INTERESTING:
+        return True
+    # Scenario scripts run via interpreter shebangs; keep *.sh / *.py names
+    return n.endswith((".sh", ".py", ".pl", ".rb"))
+
 
 def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
                              behavior_image: str = None) -> dict:
@@ -351,34 +429,74 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
     window_start = _fmt_utc(ts - timedelta(minutes=15))
     window_end   = _fmt_utc(ts + timedelta(minutes=15))
 
-    resp = es.search(
-        index=LINUX_TREE_INDEX,
-        body={
-            "size": 200,
+    # Paginate through ALL exec events in the window. A busy 30-min window
+    # holds thousands of execs (VBox build bursts, getent floods) and the
+    # old single 1000-doc query only ever saw the first noise burst — the
+    # real attack processes beyond the cap never made it into the tree.
+    hits: list = []
+    search_after = None
+    while len(hits) < 20000:
+        body = {
+            "size": 2000,
             "query": {
                 "bool": {
                     "must": [
                         {"term":  {"host.name": host}},
+                        # Build the tree from process EXEC events only. The
+                        # index also logs fork/end/uid_change churn (cron forks
+                        # thousands of times) which floods the size cap and
+                        # pushed real attack processes out of the window.
+                        {"term":  {"event.action": "exec"}},
                         {"range": {"@timestamp": {
                             "gte": window_start,
                             "lte": window_end
                         }}}
+                    ],
+                    "must_not": [
+                        # Kernel churn fills the window; exclude it up front so
+                        # real userland processes survive the size cap.
+                        # process.name is a keyword field (no .keyword subfield).
+                        {"wildcard": {"process.name": w}}
+                        for w in (
+                            "kworker*", "ksoftirqd*", "rcu_*", "migration/*",
+                            "watchdog/*", "idle_inject/*", "cpuhp/*", "kblockd*",
+                            "kthreadd*", "irq/*", "edac-*", "kvm-*", "crypto*",
+                            "bioset*", "writeback*", "oom_reaper*", "jbd2/*",
+                            "scsi_*", "dm_*", "md*", "kdevtmpfs*", "kcompactd*",
+                            "khugepaged*", "ksmd*", "kauditd*", "kintegrityd*",
+                            "kstrp*", "kthrotld*", "mm_percpu_wq*", "kaluad*",
+                            "krfcommd*", "kmpathd*", "krpcd*", "kpsmoused*",
+                            "kacpi*", "ipv6_addrconf*", "charger_manager*",
+                            "deferred_probe*", "devfreq_*", "genpd_*",
+                            "kjournald*", "memcg_*", "netns*", "nfsiod*",
+                            "nft*", "scsi_eh*", "scsi_tmf*", "tpm*", "uas*",
+                            "usb-storage*", "vhost*", "virtio*", "zswap*",
+                        )
                     ]
                 }
             },
-            "sort": [{"@timestamp": {"order": "asc"}}],
+            "sort": [{"@timestamp": {"order": "asc"}}, {"_doc": {"order": "asc"}}],
             "_source": [
                 "process.name",
                 "process.executable",
                 "process.args",
                 "process.entity_id",
                 "process.parent.entity_id",
+                "process.parent.name",
                 "@timestamp"
             ]
         }
-    )
+        if search_after:
+            body["search_after"] = search_after
+        resp = es.search(index=LINUX_TREE_INDEX, body=body)
+        batch = resp["hits"]["hits"]
+        if not batch:
+            break
+        hits.extend(batch)
+        if len(batch) < 2000:
+            break
+        search_after = batch[-1]["sort"]
 
-    hits = resp["hits"]["hits"]
     if not hits:
         result = dict(EMPTY_TREE)
         result["window"] = {"start": window_start, "end": window_end}
@@ -414,6 +532,7 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
             "ts":        ts_str,
             "ts_dt":     ts_dt,   # internal, stripped before response
             "ppid":      (proc.get("parent") or {}).get("entity_id") or "",
+            "pp_name":   (proc.get("parent") or {}).get("name") or "",
         }
 
     if not pid_map:
@@ -424,18 +543,131 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
     # The recorder captures each executed command but not the scenario shell
     # that spawned them. Synthesize a stub for any missing parent so the
     # father-son chain stays connected instead of showing lone root nodes.
+    # The stub keeps the REAL parent's name (from process.parent.name) — the
+    # name later decides whether the chain is attack lineage or service noise.
+    stub_ids = set()
     for node in list(pid_map.values()):
         pp = node.get("ppid")
         if pp and pp not in pid_map:
+            stub_ids.add(pp)
             pid_map[pp] = {
                 "id":        pp,
-                "name":      "bash",
+                "name":      node.get("pp_name") or "unknown",
                 "full_path": "scenario-shell (parent not captured)",
                 "cmd":       "",
                 "ts":        "",
                 "ts_dt":     datetime.min.replace(tzinfo=timezone.utc),
                 "ppid":      "",
             }
+
+    # Prune agent self-telemetry: the Elastic agent enumerates users/groups
+    # constantly (getent | cut | grep /etc). Those commands overlap with the
+    # attack names, so drop any subtree whose parent chain passes through an
+    # agent process instead of blocklisting the command names.
+    agent_pids = {
+        pid for pid, n in pid_map.items()
+        if (n.get("name") or "").lower() in AGENT_SELF_NAMES
+    }
+
+    def under_agent(pid: str) -> bool:
+        seen = set()
+        cur = pid
+        while cur in pid_map and cur not in seen and len(seen) < 64:
+            seen.add(cur)
+            if cur in agent_pids:
+                return True
+            cur = pid_map[cur]["ppid"]
+        return False
+
+    pid_map = {pid: n for pid, n in pid_map.items() if not under_agent(pid)}
+
+    # Prune systemd service noise: services (logrotate, VBox setup shells,
+    # systemd-executor jobs) run as direct children of systemd. They execute
+    # the same binaries as attacks (getent, cut, chmod, journalctl...) but
+    # their chains never pass through an attack shell. Only shells, login
+    # paths and cron/sshd may legitimately anchor an attack chain under
+    # systemd.
+    SYSTEMD_CHILD_KEEP = {
+        "cron", "sshd", "ssh", "su", "sudo", "bash", "sh", "zsh",
+        "login", "getty", "agetty", "systemd",
+    }
+
+    def under_service_noise(pid: str) -> bool:
+        seen = set()
+        cur = pid
+        while cur in pid_map and cur not in seen and len(seen) < 64:
+            seen.add(cur)
+            n = pid_map[cur]
+            pp = n.get("ppid")
+            if pp and pp in pid_map:
+                pname = (pid_map[pp].get("name") or "").lower()
+                if pname.startswith("systemd"):
+                    name = (n.get("name") or "").lower()
+                    if name not in SYSTEMD_CHILD_KEEP:
+                        return True
+            cur = pp
+        return False
+
+    pid_map = {pid: n for pid, n in pid_map.items() if not under_service_noise(pid)}
+
+    # Same noise filtering as the Windows builder: keep attack-relevant
+    # processes + their parent/child lineage, drop the rest (kernel threads,
+    # systemd/snapd/agent housekeeping). Without this every ubuntu-desktop
+    # case shows kthreadd/kworker churn with no behavior match.
+    keep = set()
+    children: dict = {}
+    for pid, n in pid_map.items():
+        children.setdefault(n["ppid"], []).append(pid)
+
+    # Stub anchors: if a chain dies into a synthesized stub, the stub's name
+    # (real process.parent.name from the event) decides whether this is
+    # attack lineage. Service shells (dash under systemd, apt, VBox build
+    # shells under make) run the same binaries as attacks but their chains
+    # die into non-anchor stubs, so their subtrees are dropped as noise.
+    # VBoxService is a safe anchor: the lab pushes scenario commands into
+    # the VM via VirtualBox guest execution, so attack shells are ITS
+    # children — but so are guest-property scripts, hence the rest of the
+    # noise rules below.
+    SAFE_ANCHORS = {"bash", "sh", "zsh", "cron", "sshd", "ssh", "su", "sudo",
+                    "login", "getty", "agetty", "vboxservice"}
+
+    def chain_ok(pid: str) -> bool:
+        seen = set()
+        cur = pid_map[pid].get("ppid")
+        if not cur:
+            # No parent recorded at all (build/desktop shells spawned without
+            # lineage) — not attack lineage.
+            return False
+        while cur in pid_map and cur not in seen and len(seen) < 64:
+            seen.add(cur)
+            if cur in stub_ids:
+                return (pid_map[cur].get("name") or "").lower() in SAFE_ANCHORS
+            cur = pid_map[cur].get("ppid")
+        # Chain ended without ever reaching an anchor stub (or a real anchor
+        # process) — unresolved lineage, treat as noise.
+        return False
+
+    for pid, n in pid_map.items():
+        if not _is_linux_interesting(n["name"]):
+            continue
+        if not chain_ok(pid):
+            continue
+        keep.add(pid)
+        cur = n["ppid"]
+        while cur in pid_map and cur not in keep:
+            keep.add(cur)
+            cur = pid_map[cur]["ppid"]
+        stack = list(children.get(pid, []))
+        while stack:
+            c = stack.pop()
+            if c in keep:
+                continue
+            keep.add(c)
+            stack.extend(children.get(c, []))
+    if keep:
+        # Belt and braces: kernel threads can never be part of an attack chain.
+        keep = {pid for pid in keep if not _is_linux_noise(pid_map[pid]["name"])}
+        pid_map = {pid: n for pid, n in pid_map.items() if pid in keep}
 
     nodes, edges = link_parent_child(pid_map)
     root = select_root(nodes, pid_map)

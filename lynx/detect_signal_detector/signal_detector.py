@@ -56,7 +56,10 @@ DETECTION_PROFILES = {
     "powershell_encoded_exec": {
         "event_codes": [1],
         "process": ["powershell.exe"],
-        "cmd_any": ["-enc", "-encodedcommand"],
+        # Trailing space is load-bearing: plain "-enc" also matched
+        # "-Encoding UTF8" (Out-File -Encoding ...) and "-EncodedArguments...",
+        # mislabeling innocent enumeration scripts as encoded commands.
+        "cmd_any": ["-enc ", "-encodedcommand"],
         "technique": "T1059.001",
         "tactic": "EXECUTION",
         "description": "PowerShell Encoded Command Execution",
@@ -165,7 +168,9 @@ DETECTION_PROFILES = {
     },
     "at_job_creation": {
         "event_codes": [1],
-        "process": ["at.exe"],
+        # Backslash-anchored: plain "at.exe" also matched NETSTAT.EXE (substring),
+        # which the benign baseline caught as a false positive.
+        "process": ["\\at.exe"],
         "technique": "T1053.002",
         "tactic": "PERSISTENCE",
         "description": "Legacy AT Scheduled Job Creation",
@@ -404,6 +409,8 @@ DETECTION_PROFILES = {
         "event_codes": [1],
         "process": ["ping.exe"],
         "cmd_any": ["-n ", "/n "],
+        # Loopback pings are connectivity tests, not sweeps (measured FP).
+        "cmd_not_any": ["127.0.0.1", "localhost"],
         "technique": "T1018",
         "tactic": "DISCOVERY",
         "description": "Remote System Discovery via Ping",
@@ -586,6 +593,9 @@ DETECTION_PROFILES = {
         "event_codes": [11],
         "file_path": ["\\temp\\", "\\tmp\\", "\\appdata\\local\\temp\\"],
         "file_ext": [".exe", ".dll", ".bat", ".ps1"],
+        # Installers extract and drop binaries in %TEMP% by design (measured FP).
+        "image_not_any": ["msiexec.exe", "setup.exe", "install.exe", "updater.exe",
+                          "trustedinstaller.exe", "tiworker.exe"],
         "technique": "T1105",
         "tactic": "EXECUTION",
         "description": "Executable Dropped in Temp Directory",
@@ -633,6 +643,15 @@ def match_profile(profile, src, eid):
     }
     image = ed.get("Image", "").lower()
     cmd   = ed.get("CommandLine", "").lower()
+
+    # Exclusions: conditions that make an otherwise-matching event legitimate.
+    # Measured against legitimate admin activity in lynx/quality/benign_baseline.py.
+    img_not = profile.get("image_not_any", [])
+    if img_not and any(p.lower() in image for p in img_not):
+        return False, []
+    cmd_not = profile.get("cmd_not_any", [])
+    if cmd_not and any(p.lower() in cmd for p in cmd_not):
+        return False, []
 
     reasons = []
 
@@ -827,6 +846,14 @@ def match_linux_profile(profile, src):
     file_path = (file_obj.get("path") or "").lower()
     file_ext = (file_obj.get("extension") or "").lower()
     action = (src.get("event") or {}).get("action") or ""
+
+    # Exclusions measured against legitimate admin activity (benign_baseline.py).
+    args_not = profile.get("args_not_any") or []
+    if args_not and any(a.lower() in args for a in args_not):
+        return False, []
+    proc_not = profile.get("proc_not_any") or []
+    if proc_not and name and any(p.lower() in name for p in proc_not):
+        return False, []
 
     reasons = []
 

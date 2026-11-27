@@ -1,0 +1,26 @@
+{
+  "_comment": "Lab asset inventory used for queue prioritisation. Criticality is a lab convention: how much would it matter if this host were compromised. Unknown hosts are treated as low trust by case_workflow.effective_priority.",
+  "assets": [
+    {
+      "host": "win-soc-01",
+      "owner": "lab",
+      "criticality": "high",
+      "business_hours": "24/7",
+      "matrix_note": "Windows 10 victim endpoint; EDR telemetry source"
+    },
+    {
+      "host": "web01",
+      "owner": "lab",
+      "criticality": "medium",
+      "business_hours": "24/7",
+      "matrix_note": "Ubuntu web server; NDR-visible segment"
+    },
+    {
+      "host": "boluwaji",
+      "owner": "lab",
+      "criticality": "medium",
+      "business_hours": "09:00-19:00",
+      "matrix_note": "Linux lab machine; live LIR recorder host"
+    }
+  ]
+}

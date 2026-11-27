@@ -1,9 +1,10 @@
 # Sigma Rules
 
-18 Sigma detection rules written from real attack telemetry captured during a
-lab stress test on 10/06/2026. Every rule comes from actual command lines and
-process chains seen in Elasticsearch across 6 cases (CASE-001 through
-CASE-006) formed by the Lynx behavior engine.
+29 portable Sigma detection rules. Twelve were written from real attack
+telemetry captured during a lab stress test on 10/06/2026; the remaining
+seventeen are portable conversions of the matching Elastic rules shipped in
+this repo (`detection-rules/lynx-detection-rules.ndjson`). Every rule is
+mapped to MITRE ATT&CK.
 
 ## Source telemetry
 
@@ -17,20 +18,37 @@ CASE-006) formed by the Lynx behavior engine.
 
 ## Rules
 
-| File | Technique | Tactic | Level |
+| File | Technique | Level | Source |
 |---|---|---|---|
-| lynx-ps1-execution-policy-bypass.yml | T1059.001 | Execution | Medium |
-| lynx-ps1-download-cradle.yml | T1059.001, T1105 | Execution, C2 | High |
-| lynx-schtasks-persistence.yml | T1053.005 | Persistence | High |
-| lynx-runkey-persistence.yml | T1547.001 | Persistence | High |
-| lynx-discovery-scripted-parent.yml | T1033, T1082, T1016, T1049 | Discovery | Medium |
-| lynx-lsass-credential-dump.yml | T1003.001 | Credential Access | Critical |
-| lynx-tasklist-lsass-discovery.yml | T1057, T1003.001 | Discovery | High |
-| lynx-wmic-process-enum.yml | T1047, T1057 | Discovery | Medium |
-| lynx-regquery-disk-enum.yml | T1012, T1082 | Discovery | Low |
-| lynx-exe-dropped-temp.yml | T1105 | Execution | Medium |
-| lynx-art-execution.yml | T1059.001 | Execution | High |
-| lynx-ps1-discovery-persistence-chain.yml | T1059.001, T1033, T1053.005, T1547.001 | Multi-stage | High |
+| lynx-account-created.yml | T1136.001 | Medium | Elastic conversion |
+| lynx-archive-sensitive-files.yml | T1560.001 | Medium | Elastic conversion |
+| lynx-art-execution.yml | T1059.001 | High | lab telemetry |
+| lynx-defender-exclusion.yml | T1562.001 | High | Elastic conversion |
+| lynx-discovery-scripted-parent.yml | T1033, T1082, T1016, T1049 | Medium | lab telemetry |
+| lynx-exe-dropped-temp.yml | T1105 | Medium | lab telemetry |
+| lynx-hidden-file-attribute.yml | T1564.001 | Low | Elastic conversion |
+| lynx-lsass-credential-dump.yml | T1003.001 | Critical | lab telemetry |
+| lynx-mshta-child-process.yml | T1218.005 | High | Elastic conversion |
+| lynx-net-powershell-connection.yml | T1071.001, T1105 | Medium | Elastic conversion |
+| lynx-office-spawning-script-host.yml | T1566.001 | High | Elastic conversion |
+| lynx-ping-sweep.yml | T1018 | Low | Elastic conversion |
+| lynx-procdump-lsass.yml | T1003.001 | High | Elastic conversion |
+| lynx-process-from-unusual-directory.yml | T1036 | Low | Elastic conversion |
+| lynx-ps1-discovery-persistence-chain.yml | T1059.001, T1033, T1082, T1053.005, T1547.001 | High | lab telemetry |
+| lynx-ps1-download-cradle.yml | T1059.001, T1105 | High | lab telemetry |
+| lynx-ps1-execution-policy-bypass.yml | T1059.001 | Medium | lab telemetry |
+| lynx-rdp-file-created.yml | T1021.001 | Medium | Elastic conversion |
+| lynx-registry-modification.yml | T1112 | Low | Elastic conversion |
+| lynx-regquery-disk-enum.yml | T1012, T1082 | Low | lab telemetry |
+| lynx-runkey-persistence.yml | T1547.001 | High | lab telemetry |
+| lynx-schtasks-persistence.yml | T1053.005 | High | lab telemetry |
+| lynx-suricata-exploit-alert.yml | T1190 | High | Elastic conversion |
+| lynx-suricata-scan-alert.yml | T1046 | Low | Elastic conversion |
+| lynx-suspicious-named-pipe.yml | T1055 | High | Elastic conversion |
+| lynx-tasklist-lsass-discovery.yml | T1057, T1003.001 | High | lab telemetry |
+| lynx-timestamp-change.yml | T1070.006 | Low | Elastic conversion |
+| lynx-uac-bypass-registry.yml | T1548.002 | High | Elastic conversion |
+| lynx-wmic-process-enum.yml | T1057, T1047 | Medium | lab telemetry |
 
 ## Log source mapping
 
@@ -43,19 +61,23 @@ mapping is:
 | process_access | EID 10 | logs-winlog.winlog-default |
 | file_event | EID 11 | logs-winlog.winlog-default |
 | registry_set | EID 13 | logs-winlog.winlog-default |
+| network_connection | EID 3 | logs-winlog.winlog-default |
+| registry_event | EID 12/13/14 | logs-winlog.winlog-default |
 
 ## Notes
 
 - Rules marked `status: test` were validated against lab telemetry but not
-  hardened for production.
+  hardened for production; `status: experimental` rules are portable
+  conversions awaiting field-mapping validation in another SIEM.
 - The false positive sections describe what was observed in this lab. Tune
   the filters for any other environment before use.
-- Rule 12 (chain correlation) needs timeframe correlation in the SIEM to be
-  fully effective. Standalone, it detects the individual child process
-  patterns.
+- Rule `lynx-ps1-discovery-persistence-chain.yml` (chain correlation) needs
+  timeframe correlation in the SIEM to be fully effective. Standalone, it
+  detects the individual child process patterns.
 
 ## Related
 
 - IR-006 report: `investigation-reports/IR-006/`
-- Lynx behavior profiles: `lynx/signal_detector.py`
+- Lynx behavior profiles: `lynx/detect_signal_detector/signal_detector.py`
+- Kibana detection rules: `detection-rules/lynx-detection-rules.ndjson`
 - MITRE ATT&CK coverage map: the Coverage Map screen in Lynx

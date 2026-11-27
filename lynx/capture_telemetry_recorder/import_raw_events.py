@@ -23,7 +23,7 @@ if not ES_PASS:
     sys.exit(1)
 
 es = Elasticsearch(ES_URL, basic_auth=(ES_USER, ES_PASS), request_timeout=30)
-base = Path(__file__).resolve().parent.parent / "investigation-reports"
+base = Path(__file__).resolve().parent.parent.parent / "investigation-reports"
 files = sorted(glob.glob(str(base / "IR-*" / "raw-events" / "*.json")))
 
 total = 0

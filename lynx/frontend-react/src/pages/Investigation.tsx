@@ -43,8 +43,8 @@ export default function Investigation() {
   const targetBehavior = selectedBehavior?.behavior_id ? selectedBehavior : latestBehavior
 
   const treeQuery = useQuery({
-    queryKey: ["tree", targetBehavior?.behavior_id],
-    queryFn: () => fetchProcessTree(targetBehavior!.behavior_id),
+    queryKey: ["tree", targetBehavior?.behavior_id, targetBehavior?.timestamp],
+    queryFn: () => fetchProcessTree(targetBehavior!.behavior_id, targetBehavior!.timestamp),
     enabled: !!targetBehavior?.behavior_id,
     staleTime: 60000,
   })
@@ -151,12 +151,28 @@ export default function Investigation() {
             </span>
             <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
             <span style={{ fontSize: 10, color: "var(--t2)", fontFamily: "var(--mono)" }}>
-              {selectedCase.grouped_by.shared_host || "desktop-mm1rem9"}
+              {selectedCase.grouped_by.shared_host || "unknown host"}
             </span>
+            <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+            {(() => {
+              const r = selectedCase.risk_score || 0
+              const action = r >= 15000
+                ? { label: "RECOMMENDED: ESCALATE TO TIER 2", col: "var(--red)", bg: "rgba(248,113,113,0.08)", bd: "rgba(248,113,113,0.4)" }
+                : r >= 3000
+                ? { label: "RECOMMENDED: CONTAIN, THEN TRIAGE", col: "var(--amb)", bg: "rgba(251,191,36,0.08)", bd: "rgba(251,191,36,0.4)" }
+                : { label: "RECOMMENDED: DOCUMENT AND CLOSE", col: "var(--teal)", bg: "rgba(32,180,150,0.08)", bd: "rgba(32,180,150,0.4)" }
+              return (
+                <span style={{
+                  fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
+                  color: action.col, border: "1px solid " + action.bd,
+                  borderRadius: 3, padding: "1px 7px", background: action.bg,
+                }}>{action.label}</span>
+              )
+            })()}
             <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
             {selectedCase.osticket_ticket_id != null && (
               <>
-                <a href={"http://localhost:8080/scp/tickets.php?id=" + selectedCase.osticket_ticket_id}
+                <a href={"http://localhost:8080/scp/tickets.php?a=search&query=" + selectedCase.osticket_ticket_id}
                    target="_blank" rel="noreferrer"
                    style={{
                      fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
@@ -185,42 +201,6 @@ export default function Investigation() {
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexShrink: 0, alignItems: "center" }}>
-          <button
-            onClick={async () => {
-              try {
-                await fetch("/api/actions", {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ action: "ESCALATE", case_id: selectedCase.case_id, behavior_id: null, actor: "analyst", note: "Escalated to L2 from case header" }),
-                })
-                alert("Case escalated to L2 ✓")
-              } catch (e) { alert("Escalate failed: " + e) }
-            }}
-            style={{
-              fontSize: 10, fontWeight: 700, padding: "7px 14px", borderRadius: 4,
-              background: "var(--red2)", color: "var(--red)", border: "1px solid var(--red3)",
-              cursor: "pointer", letterSpacing: "0.04em", whiteSpace: "nowrap",
-            }}
-          >▲ ESCALATE TO L2</button>
-          <button
-            onClick={async () => {
-              const note = window.prompt("Analyst note:")
-              if (!note) return
-              try {
-                await fetch("/api/actions", {
-                  method: "POST",
-                  headers: { "content-type": "application/json" },
-                  body: JSON.stringify({ action: "NOTE", case_id: selectedCase.case_id, behavior_id: null, actor: "analyst", note }),
-                })
-                alert("Note saved ✓")
-              } catch (e) { alert("Note failed: " + e) }
-            }}
-            style={{
-              fontSize: 10, fontWeight: 700, padding: "7px 14px", borderRadius: 4,
-              background: "var(--amb2)", color: "var(--amb)", border: "1px solid var(--amb3)",
-              cursor: "pointer", letterSpacing: "0.04em", whiteSpace: "nowrap",
-            }}
-          >✎ NOTE</button>
         </div>
       </div>
 
@@ -280,6 +260,13 @@ export default function Investigation() {
           <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>
             behavior timeline · {behaviors.length} events
           </div>
+          {timelineEmptyNote && (
+            <div style={{
+              fontSize: 10, color: "var(--amb)", fontFamily: "var(--mono)",
+              lineHeight: 1.6, marginBottom: 12, padding: "6px 8px",
+              border: "1px dashed var(--amb3)", borderRadius: 3,
+            }}>{timelineEmptyNote}</div>
+          )}
           {behaviors.slice(0, 30).map((b) => {
             const key = (b.tactic || "exec").toLowerCase().slice(0, 4)
             const col = TL_COLORS[key] || "#4a8fc4"
@@ -333,7 +320,13 @@ export default function Investigation() {
               const confColor = CONF_COLOR[conf] || "var(--t3)"
               const classColor = CLASS_COLOR[bclass] || "var(--t3)"
               const technique = first.mitre_technique || ""
-              const reasons = first.detection_reasons || []
+              // Backend ships fire_reasons (plain strings); detection_reasons
+              // (weighted objects) only exist on older docs. Fall back so the
+              // Detection logic tab is never empty.
+              const reasons: DetectionReason[] =
+                (first.detection_reasons && first.detection_reasons.length > 0)
+                  ? first.detection_reasons
+                  : (first.fire_reasons || []).map((s: string) => ({ weight: 0, reason: s }))
 
               return (
                 <div key={desc} style={{
@@ -389,7 +382,7 @@ export default function Investigation() {
                           fontSize: 9, color: "var(--t3)", display: "flex", gap: 6,
                           marginTop: i > 0 ? 3 : 0, fontFamily: "var(--mono)",
                         }}>
-                          <span style={{ color: "var(--teal)", flexShrink: 0 }}>+{r.weight}</span>
+                          <span style={{ color: "var(--teal)", flexShrink: 0 }}>{r.weight ? `+${r.weight}` : "·"}</span>
                           <span>{r.reason}</span>
                         </div>
                       ))}

@@ -24,6 +24,19 @@ export interface Case {
   tactics_seen: string[]
   created_at?: string
   osticket_ticket_id?: number | string | null
+  // L1 workflow fields (see lynx/WORKFLOW.md)
+  assignee?: string | null
+  closure_outcome?: string | null
+  closure_note?: string | null
+  closed_at?: string | null
+  escalated_at?: string | null
+  triage_notes?: { note: string; actor?: string; at: string }[]
+  escalation_pack?: Record<string, unknown> | null
+  // Queue context computed by the backend (case_workflow.case_context)
+  priority_score?: number
+  risk_band?: string
+  asset_criticality?: string
+  asset?: { host: string; owner?: string; criticality?: string; matrix_note?: string }
 }
 
 export interface Behavior {
@@ -60,7 +73,8 @@ export interface Behavior {
 export interface DetectionReason {
   reason: string
   weight: number
-  category: string
+  /** Only present on older behavior docs; fire_reasons-derived entries omit it. */
+  category?: string
   detail?: string
 }
 
@@ -88,18 +102,6 @@ export interface HuntParam {
   label: string
   type: string
   default?: string | number | boolean
-}
-
-export interface ProcessNode {
-  pid: number
-  process_name: string
-  command_line?: string
-  parent_pid?: number
-  score?: number
-  is_lolbin?: boolean
-  timestamp?: string
-  on_chain?: boolean
-  children?: ProcessNode[]
 }
 
 // Network context types — previously defined locally in CrossLayerTab.tsx only.

@@ -134,10 +134,14 @@ interface PivotEntityProps {
 
 function PivotEntity({ value, templateId, params, label, sourceCase, style }: PivotEntityProps) {
   const [hovered, setHovered] = useState(false)
-  const { setHuntPivot, setActiveView } = useLynx()
+  const { setHuntPivot, setActiveView, selectedCase } = useLynx()
 
   function handlePivot() {
-    const pivotParams: Record<string, string | number | boolean> = { ...params, _pivotLabel: label }
+    // Scope the hunt to the host of the case under investigation. An empty
+    // host means "all hosts" in every hunt template, so a pivot can never
+    // leak a stale machine name from a previous lab.
+    const host = selectedCase?.grouped_by?.shared_host ?? ""
+    const pivotParams: Record<string, string | number | boolean> = { host, ...params, _pivotLabel: label }
     if (sourceCase) pivotParams._sourceCase = sourceCase
     setHuntPivot({
       templateId,
@@ -368,7 +372,7 @@ function CorroborationBanner({ data }: { data: NetworkContextResponse }) {
           <PivotEntity
             value={`${remoteIp}${remotePort ? ":" + remotePort : ""}`}
             templateId="HT-03"
-            params={{ host: "desktop-mm1rem9", hours: 48, exclude_local: false }}
+            params={{ hours: 48, exclude_local: false }}
             label={`Outbound connections to ${remoteIp}`}
             style={{ color: "var(--t1)", fontWeight: 600 }}
           />
@@ -448,7 +452,7 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
                     <PivotEntity
                       value={node.detail}
                       templateId="HT-02"
-                      params={{ host: "desktop-mm1rem9", hours: 24 }}
+                      params={{ hours: 24 }}
                       label={`Encoded PowerShell — ${node.detail}`}
                       style={{ fontSize: 9, color: "var(--t2)" }}
                     />
@@ -850,7 +854,7 @@ function IntelPanel({ networkEvents, alerts, summary }: {
                 <PivotEntity
                   value={url!}
                   templateId="HT-03"
-                  params={{ host: "desktop-mm1rem9", hours: 48, exclude_local: false }}
+                  params={{ hours: 48, exclude_local: false }}
                   label={`Outbound connections — ${url}`}
                   style={{ fontSize: 9, color: "var(--t2)" }}
                 />
@@ -883,7 +887,7 @@ function IntelPanel({ networkEvents, alerts, summary }: {
             <PivotEntity
               value={ip}
               templateId="HT-03"
-              params={{ host: "desktop-mm1rem9", hours: 48, exclude_local: false }}
+              params={{ hours: 48, exclude_local: false }}
               label={`Outbound connections to ${ip}`}
               style={{ fontSize: 9, color: "var(--teal)" }}
             />

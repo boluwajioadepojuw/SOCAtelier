@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query"
-import { fetchCases } from "../api"
+import { useState } from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { createTicket, fetchCases } from "../api"
 import type { Case } from "../types"
 
 const SEV_COLOR: Record<string, string> = {
@@ -11,11 +12,28 @@ const SEV_COLOR: Record<string, string> = {
 }
 
 export default function Tickets() {
+  const qc = useQueryClient()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [msg, setMsg] = useState<string | null>(null)
   const { data: cases = [] } = useQuery({
     queryKey: ["cases"],
     queryFn: fetchCases,
     refetchInterval: 30000,
   })
+
+  async function openTicket(caseId: string) {
+    setBusy(caseId)
+    setMsg(null)
+    try {
+      const r = await createTicket(caseId)
+      setMsg(r.already ? `${caseId}: ticket #${r.ticket_id} already existed` : `${caseId}: ticket #${r.ticket_id} opened`)
+      await qc.invalidateQueries({ queryKey: ["cases"] })
+    } catch (e) {
+      setMsg(`${caseId}: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const ticketed = cases.filter((c: Case) => c.osticket_ticket_id != null)
   const unticketed = cases.filter((c: Case) => c.osticket_ticket_id == null)
@@ -40,8 +58,14 @@ export default function Tickets() {
       </div>
 
       <div style={{ fontSize: 9.5, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", margin: "12px 0 6px" }}>
-        {ticketed.length} linked &middot; {unticketed.length} waiting for export
+        {ticketed.length} linked &middot; {unticketed.length} without a ticket
       </div>
+      <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t4)", marginBottom: 8 }}>
+        Ticketing is manual: the analyst chooses which case deserves a ticket. Open one with the button in the row.
+      </div>
+      {msg && (
+        <div style={{ fontSize: 9.5, fontFamily: "var(--mono)", marginBottom: 8, color: msg.includes("ticket #") ? "var(--teal)" : "var(--red)" }}>{msg}</div>
+      )}
 
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, fontFamily: "var(--mono)" }}>
         <thead>
@@ -76,7 +100,11 @@ export default function Tickets() {
                       #{c.osticket_ticket_id} &#8599;
                     </a>
                   ) : (
-                    <span style={{ color: "var(--t3)" }}>pending</span>
+                    <button
+                      onClick={() => openTicket(c.case_id)}
+                      disabled={busy === c.case_id}
+                      style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", background: "transparent", border: "1px solid var(--teal3)", borderRadius: 3, padding: "2px 8px", cursor: busy === c.case_id ? "not-allowed" : "pointer", opacity: busy === c.case_id ? 0.5 : 1 }}
+                    >{busy === c.case_id ? "opening..." : "open ticket"}</button>
                   )}
                 </td>
                 <td style={{ ...td, textAlign: "right" }}>

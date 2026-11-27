@@ -26,7 +26,7 @@ jobs:
         run: python -m pytest tests -q --no-header --cov=lynx --cov-report=term-missing
       - name: "Coverage benchmark (gate: executed ART techniques >= 90% rule coverage)"
         run: |
-          python lynx/benchmark_coverage.py
+          python lynx/benchmark_coverage/benchmark_coverage.py
           python - <<'EOF'
           import json
           s = json.load(open('.benchmarks/coverage.json'))

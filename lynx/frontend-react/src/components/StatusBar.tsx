@@ -10,6 +10,7 @@ export default function StatusBar() {
     }}>
       <span style={{ color: "var(--t2)" }}>SOC ATELIER · LYNX CONSOLE</span>
       <span>one machine · Docker · Elastic + stored datasets · live Linux captures</span>
+      <span style={{ color: "var(--teal)" }}>ui r6 · node-fix</span>
       <span style={{ flex: 1 }} />
       <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <i style={{ width: 7, height: 7, borderRadius: 2, background: "var(--red)", display: "inline-block" }} />
