@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { getAnalyst } from "../analyst"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { fetchNocStatus, fetchShift, runNocCheck, saveHandover } from "../api"
 import type { Handover, NocHost } from "../api"
@@ -32,7 +33,7 @@ const input: React.CSSProperties = {
 export default function Operations() {
   const qc = useQueryClient()
   const [segment, setSegment] = useState("07-15")
-  const [analyst, setAnalyst] = useState("analyst")
+  const [analyst, setAnalyst] = useState(getAnalyst())
   const [note, setNote] = useState("")
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)

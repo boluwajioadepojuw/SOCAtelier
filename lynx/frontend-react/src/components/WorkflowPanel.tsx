@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
 import { addCaseNote, assignCase, classifyCase, createTicket, escalateCase, fetchCasePlaybook, updateCaseStatus } from "../api"
 import type { Case } from "../types"
+import { getAnalyst } from "../analyst"
 
 // The L1 decision loop: assign -> triage note -> escalate with a handoff pack,
 // or close with an outcome and a written reason. See lynx/WORKFLOW.md.
@@ -142,9 +143,9 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
 
       <button
         onClick={() => run(async () => {
-          const r = await assignCase(selectedCase.case_id)
+          const r = await assignCase(selectedCase.case_id, getAnalyst())
           patchCase({ assignee: r.assignee })
-          setMessage("Case assigned to you")
+          setMessage("Case assigned to " + r.assignee)
         })}
         disabled={busy || closed}
         style={{ ...input, marginBottom: 4, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.45 : 1, textAlign: "left" }}
