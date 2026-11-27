@@ -194,15 +194,15 @@ export default function HuntWorkbench() {
                   {activeTemplate.params.map(p => (
                     <div key={p.name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <label style={{ fontSize: 10, color: "var(--t2)", fontWeight: 600 }}>{p.label}</label>
-                      {p.type === "boolean" ? (
+                      {(p.type === "bool" || p.type === "boolean") ? (
                         <input type="checkbox" checked={!!params[p.name]}
                           onChange={e => setParams({ ...params, [p.name]: e.target.checked })}
                           style={{ width: 16, height: 16, cursor: "pointer" }} />
                       ) : (
                         <input
-                          type={p.type === "number" ? "number" : "text"}
+                          type={(p.type === "int" || p.type === "number") ? "number" : "text"}
                           value={String(params[p.name] ?? "")}
-                          onChange={e => setParams({ ...params, [p.name]: p.type === "number" ? Number(e.target.value) : e.target.value })}
+                          onChange={e => setParams({ ...params, [p.name]: (p.type === "int" || p.type === "number") ? Number(e.target.value) : e.target.value })}
                           style={{ background: "var(--bg3)", border: "1px solid var(--ln2)", borderRadius: 3, color: "var(--t1)", fontSize: 11, padding: "5px 8px", fontFamily: "var(--mono)", outline: "none" }}
                         />
                       )}
@@ -248,7 +248,9 @@ export default function HuntWorkbench() {
 
                 {result.rows.length === 0 ? (
                   <div style={{ padding: 20, fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)", textAlign: "center" }}>
-                    No results - try adjusting parameters or expanding the time window
+                    {result.total === 0
+                      ? "0 rows. The archived lab data is from 29-30 October and 10 June, so set Lookback hours to 0 to search all of it."
+                      : "No results - try adjusting parameters or expanding the time window"}
                   </div>
                 ) : (
                   <div style={{ overflowX: "auto" }}>
@@ -289,7 +291,7 @@ export default function HuntWorkbench() {
             {/* Copilot */}
             {copilot && (
               <div style={{ background: "var(--bg2)", border: "1px solid var(--teal3)", borderRadius: 4, padding: "12px 16px", borderLeft: "3px solid var(--teal)" }}>
-                <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--teal)", textTransform: "none", marginBottom: 8 }}>LLM Co-pilot</div>
+                <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--teal)", textTransform: "none", marginBottom: 8 }}>Summary</div>
                 <div style={{ fontSize: 11, color: "var(--t1)", lineHeight: 1.6, marginBottom: 10 }}>{copilot.summary}</div>
                 {copilot.findings.length > 0 && <>
                   <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "none", letterSpacing: "normal", marginBottom: 6 }}>Findings</div>

@@ -24,7 +24,7 @@ Template catalogue:
 
 Usage:
     from hunt_templates import run_hunt
-    results = run_hunt("HT-02", host="WIN-SOC-01", hours=24)
+    results = run_hunt("HT-02", host="WIN-SOC-01", hours=0)
 """
 
 from elasticsearch import Elasticsearch
@@ -59,7 +59,7 @@ TEMPLATES = {
                        "sort=frequent shows noisiest pairs. Raise max_count to widen the net.",
         "params": {
             "host":      {"type": "str",  "default": None,       "label": "Host (leave blank for all)"},
-            "hours":     {"type": "int",  "default": 24,         "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
             "min_count": {"type": "int",  "default": 2,          "label": "Min occurrences"},
             "max_count": {"type": "int",  "default": 5,          "label": "Max occurrences (rare upper bound)"},
             "sort_mode": {"type": "str",  "default": "rare",     "label": "Sort mode: rare or frequent"},
@@ -76,7 +76,7 @@ TEMPLATES = {
                        "Nearly always malicious in a lab/enterprise context.",
         "params": {
             "host":  {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours": {"type": "int", "default": 24,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
         },
     },
 
@@ -89,7 +89,7 @@ TEMPLATES = {
                        "Unexpected processes with outbound connections = C2 candidate.",
         "params": {
             "host":         {"type": "str",  "default": None,  "label": "Host (leave blank for all)"},
-            "hours":        {"type": "int",  "default": 24,    "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
             "exclude_local":{"type": "bool", "default": True,  "label": "Exclude RFC-1918 destinations"},
         },
     },
@@ -103,7 +103,7 @@ TEMPLATES = {
                        "Common persistence mechanism — T1053.005.",
         "params": {
             "host":  {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours": {"type": "int", "default": 48,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
         },
     },
 
@@ -117,7 +117,7 @@ TEMPLATES = {
                        "Direct persistence write — T1547.001.",
         "params": {
             "host":  {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours": {"type": "int", "default": 72,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
         },
     },
 
@@ -131,7 +131,7 @@ TEMPLATES = {
                        "a separate index not covered here — T1003.*.",
         "params": {
             "host":  {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours": {"type": "int", "default": 72,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
         },
     },
 
@@ -145,7 +145,7 @@ TEMPLATES = {
                        "in the window. Unusual burst = lateral movement or spray attack.",
         "params": {
             "host":      {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours":     {"type": "int", "default": 24,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
             "threshold": {"type": "int", "default": 5,    "label": "Min child count"},
         },
     },
@@ -160,7 +160,7 @@ TEMPLATES = {
                        "base64 decoding chains. Nearly always suspicious on servers.",
         "params": {
             "host":  {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours": {"type": "int", "default": 24,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
         },
     },
 
@@ -173,7 +173,7 @@ TEMPLATES = {
                        "directories, and .ssh/authorized_keys. Persistence surface.",
         "params": {
             "host":  {"type": "str", "default": None, "label": "Host (leave blank for all)"},
-            "hours": {"type": "int", "default": 72,   "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
         },
     },
 
@@ -186,7 +186,7 @@ TEMPLATES = {
                        "Unexpected processes with outbound connections = C2 candidate.",
         "params": {
             "host":         {"type": "str",  "default": None,  "label": "Host (leave blank for all)"},
-            "hours":        {"type": "int",  "default": 24,    "label": "Lookback hours"},
+            "hours": {"type": "int", "default": 0, "label": "Lookback hours (0 = all archived data)"},
             "exclude_local":{"type": "bool", "default": True,  "label": "Exclude RFC-1918 destinations"},
         },
     },
@@ -200,8 +200,14 @@ TEMPLATES = {
 # ---------------------------------------------------------------------------
 
 def _ts_range(hours: int) -> str:
-    """ISO8601 timestamp for `hours` ago — used in ES|QL WHERE clauses."""
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+    """ISO8601 timestamp for `hours` ago — used in ES|QL WHERE clauses.
+
+    hours <= 0 means "all archived data" (the lab replays are months old, so a
+    24h default made every hunt return zero rows).
+    """
+    if not hours or int(hours) <= 0:
+        return "1970-01-01T00:00:00Z"
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=int(hours))
     return cutoff.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -213,7 +219,7 @@ def _host_clause(host) -> str:
     return ""
 
 
-def build_HT01(host=None, hours=24, min_count=2, max_count=5, sort_mode="rare") -> str:
+def build_HT01(host=None, hours=0, min_count=2, max_count=5, sort_mode="rare") -> str:
     ts        = _ts_range(hours)
     hc        = _host_clause(host)
     sort_dir  = "ASC" if str(sort_mode).lower() != "frequent" else "DESC"
@@ -233,7 +239,7 @@ def build_HT01(host=None, hours=24, min_count=2, max_count=5, sort_mode="rare") 
     )
 
 
-def build_HT02(host=None, hours=24) -> str:
+def build_HT02(host=None, hours=0) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     # Primary filter: *EncodedCommand* catches -EncodedCommand and abbreviated forms.
@@ -258,7 +264,7 @@ def build_HT02(host=None, hours=24) -> str:
     )
 
 
-def build_HT03(host=None, hours=24, exclude_local=True) -> str:
+def build_HT03(host=None, hours=0, exclude_local=True) -> str:
     ts  = _ts_range(hours)
     hc  = _host_clause(host)
     # Exclude RFC-1918 ranges at query level when flag set
@@ -285,7 +291,7 @@ def build_HT03(host=None, hours=24, exclude_local=True) -> str:
     )
 
 
-def build_HT04(host=None, hours=48) -> str:
+def build_HT04(host=None, hours=0) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     return (
@@ -304,7 +310,7 @@ def build_HT04(host=None, hours=48) -> str:
     )
 
 
-def build_HT05(host=None, hours=72) -> str:
+def build_HT05(host=None, hours=0) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     # ES|QL LIKE cannot escape literal backslash — only \* and \? are valid escape sequences.
@@ -327,7 +333,7 @@ def build_HT05(host=None, hours=72) -> str:
     )
 
 
-def build_HT06(host=None, hours=72) -> str:
+def build_HT06(host=None, hours=0) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     # Known credential tool names — EID 1 (process create) only.
@@ -358,7 +364,7 @@ def build_HT06(host=None, hours=72) -> str:
     )
 
 
-def build_HT07(host=None, hours=24, threshold=5) -> str:
+def build_HT07(host=None, hours=0, threshold=5) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     return (
@@ -378,7 +384,7 @@ def build_HT07(host=None, hours=24, threshold=5) -> str:
 # Linux query builders — Elastic Defend ECS indices
 # ---------------------------------------------------------------------------
 
-def build_HT08(host=None, hours=24) -> str:
+def build_HT08(host=None, hours=0) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     return (
@@ -392,7 +398,7 @@ def build_HT08(host=None, hours=24) -> str:
     )
 
 
-def build_HT09(host=None, hours=72) -> str:
+def build_HT09(host=None, hours=0) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     return (
@@ -407,7 +413,7 @@ def build_HT09(host=None, hours=72) -> str:
     )
 
 
-def build_HT10(host=None, hours=24, exclude_local=True) -> str:
+def build_HT10(host=None, hours=0, exclude_local=True) -> str:
     ts = _ts_range(hours)
     hc = _host_clause(host)
     local_filter = (
@@ -529,7 +535,7 @@ if __name__ == "__main__":
     print("=== Lynx Hunt Engine — smoke test ===\n")
     for tid in TEMPLATES:
         print(f"Testing {tid}: {TEMPLATES[tid]['name']}")
-        result = run_hunt(tid, hours=24)
+        result = run_hunt(tid, hours=0)
         if result["ok"]:
             print(f"  OK — {result['total']} rows, {len(result['columns'])} columns")
         else:
