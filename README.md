@@ -56,6 +56,11 @@ sequenceDiagram
   (see lynx/WORKFLOW.md)
 - How to triage, in simple English: [operations/TRIAGE_METHOD.md](operations/TRIAGE_METHOD.md)
   plus 8 one-page playbooks in [operations/playbooks/](operations/playbooks/)
+- The full lab is portable: `datasets/bundle/` (14 cases, 5,027 behaviours,
+  18,704 raw process documents, 6,045 NDR records) is imported with
+  `python3 lynx/capture_telemetry_recorder/import_lab_bundle.py`, so a fresh
+  clone renders the process tree, raw events and cross-layer tabs without the
+  original Docker volume
 - Data provenance is explicit: every case shows a banner with its origin
   (`live` / `replay`), behaviour count, raw-event docs and NDR docs, so an empty
   tab is explained instead of looking broken. Archived evidence can be loaded
@@ -116,7 +121,7 @@ deduplication section that maps behaviors back to their root cause.
 ```bash
 cd docker/elastic
 docker compose up -d          # Elasticsearch + Kibana
-python3 lynx/capture_telemetry_recorder/import_datasets.py   # replay stored cases
+python3 lynx/capture_telemetry_recorder/import_lab_bundle.py   # replay stored cases
 python3 lynx/backend_lynx_console/server.py               # Lynx API on :8000
 cd lynx/frontend-react && npm run dev   # console on :5173
 ```

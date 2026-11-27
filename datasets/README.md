@@ -95,3 +95,61 @@ not need to be active.
 | Sigma detection rules | `sigma-rules/` |
 | Lynx behavior profiles | `lynx/detect_signal_detector/signal_detector.py` |
 | Attack scenario script | `lynx/IR-001-Scenario.ps1` (not included in this repository) |
+
+---
+
+## Portable lab bundle (the permanent fix)
+
+The 6-case JSON export above carries **cases and behaviours only**. The console
+tabs that show the Process tree, Raw events and Cross-layer read **raw
+telemetry** (Sysmon/Elastic Defend process events and Suricata records), which
+was never exported. That is why those tabs were always empty on a fresh clone.
+
+`datasets/bundle/` fixes that: a gzipped export of the whole lab.
+
+| Content | Files | Docs |
+|---|---|---|
+| Cases | `cases.json.gz` | 14 |
+| Behaviours (deduplicated by behaviour_id) | `behaviors/CASE-XXX.json.gz` | 5,027 |
+| Analyst actions | `actions.json.gz` | 72 |
+| Raw process events (tree source) | `raw/CASE-XXX.json.gz` | 18,704 |
+| NDR records (cross-layer source) | `ndr/CASE-XXX.json.gz` | 6,045 |
+
+### Fresh cluster
+
+    docker compose -f docker/elastic/docker-compose.yml up -d elasticsearch
+    python3 lynx/capture_telemetry_recorder/import_lab_bundle.py
+    bash lynx/start_lynx.sh
+
+`import_lab_bundle.py` writes:
+- `lynx-cases`, `lynx-behaviors`, `lynx-actions` (create-only, safe to re-run)
+- `lynx-raw-evidence` (raw process events with tree-builder mappings)
+- `filebeat-lynx-archive` (NDR records with `text + keyword` fields, so the
+  `src_ip.keyword` / `event_type.keyword` queries work)
+
+### Refresh the bundle after new runs
+
+    ES_PASS='<password>' python3 lynx/capture_telemetry_recorder/export_lab_bundle.py
+
+Caps and limits: 3,000 raw documents and 3,000 NDR records per case window
+(Elasticsearch rejects from+size > 10,000), deduplicated across cases. The tree
+rebuilds from the documents in the window, so very busy cases may show a
+partial tree. Export the bundle before ever running `docker volume prune`:
+the Elasticsearch volume is the only copy of the original raw telemetry.
+
+### Why the tabs were empty - the three backend causes
+
+1. **No raw data in the repo.** The tree queries `logs-winlog.winlog-default`,
+   `logs-windows.*`, `logs-endpoint.events.process-*` and the archive index. On
+   a fresh clone none of those exist, so every query returned nothing.
+2. **Different hosts in different documents.** The case summary said
+   `grouped_by.shared_host = win-soc-lab` while the behaviours and raw documents
+   said `WIN-SOC-01`. The tree used one, the raw-events tab the other.
+3. **Schema mismatch between data sources.** Windows Elastic Defend events carry
+   `event.action` but no `event.code` (the tree filters on `event.code: "1"`);
+   Linux needs `event.action: "exec"`; NDR is queried as `event_type.keyword` and
+   `src_ip.keyword`, which need those subfields in the mapping.
+
+All three are now handled: host resolution reads the behaviours first, the
+bundle export normalizes the event fields, and the import creates explicit
+mappings the backend queries expect.

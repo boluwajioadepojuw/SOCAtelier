@@ -344,7 +344,9 @@ def build_process_tree(behavior_id: str, timestamp: str, host: str,
 #   process.entity_id, process.parent.entity_id, event.action
 # ---------------------------------------------------------------------------
 
-LINUX_TREE_INDEX = "logs-endpoint.events.process-*"
+# lynx-raw-evidence holds the archived bundle, which also carries the Linux
+# endpoint process documents (same schema: process.entity_id / event.action).
+LINUX_TREE_INDEX = "logs-endpoint.events.process-*,lynx-raw-evidence"
 
 # Linux trees were flooded with kernel/system noise (kthreadd, kworker,
 # systemd units, snapd, the Elastic agent itself). None of these are ever
@@ -492,7 +494,8 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
         }
         if search_after:
             body["search_after"] = search_after
-        resp = es.search(index=LINUX_TREE_INDEX, body=body)
+        resp = es.search(index=LINUX_TREE_INDEX, body=body,
+                         ignore_unavailable=True, allow_no_indices=True)
         batch = resp["hits"]["hits"]
         if not batch:
             break
