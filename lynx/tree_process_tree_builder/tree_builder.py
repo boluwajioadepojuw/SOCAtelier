@@ -71,7 +71,7 @@ def fetch_events(timestamp: str, host: str) -> tuple:
     # ignore_unavailable: a replay cluster may not have some of these indices;
     # archived raw evidence lives in lynx-raw-evidence.
     resp = es.search(
-        index="logs-winlog.winlog-default,logs-windows.*,logs-endpoint.events.process-default,lynx-raw-evidence",
+        index="logs-winlog.winlog-default,logs-windows.*,logs-endpoint.events.process-default,lynx-raw-evidence,logs-june10-sysmon-replay",
         ignore_unavailable=True,
         allow_no_indices=True,
         body={

@@ -1295,7 +1295,8 @@ def _cases_for_shift(size=300):
 # explained instead of looking broken. Replay cases never had raw telemetry.
 # ---------------------------------------------------------------------------
 RAW_TREE_INDEXES = ("logs-winlog.winlog-default", "logs-windows.*",
-                    "logs-endpoint.events.process-*", "lynx-raw-evidence")
+                    "logs-endpoint.events.process-*", "lynx-raw-evidence",
+                    "logs-june10-sysmon-replay")
 NDR_INDEXES = ("filebeat-*", "logs-endpoint.events.network-*")
 
 
@@ -1364,8 +1365,14 @@ async def case_diagnostics(case_id: str):
         raw_available, raw_docs, raw_error = True, 0, None
         ndr_available, ndr_docs, ndr_error = True, 0, None
 
-    origin = case.get("data_origin") or (
-        "replay" if str(case.get("created_at", "")).startswith("2026-06") else "unknown")
+    origin = case.get("data_origin")
+    if not origin:
+        if str(case.get("created_at", "")).startswith("2026-06"):
+            origin = "replay"
+        elif raw_docs > 0 or ndr_docs > 0:
+            origin = "live"
+        else:
+            origin = "unknown"
 
     notes = []
     if behaviours == 0:
