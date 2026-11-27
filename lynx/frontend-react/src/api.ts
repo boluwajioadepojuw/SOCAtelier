@@ -147,4 +147,84 @@ export const escalateCase = (
 ) => post<{ ok: true; escalation_pack: unknown }>(`/cases/${caseId}/escalate`, payload)
 
 export const createTicket = (caseId: string) =>
-  post<{ ok: true; ticket_id: string | number; already?: boolean }>(`/cases/${caseId}/ticket`, {})
+  post<{ ok: true; ticket_id: string | number; already?: boolean; system?: string; local?: boolean; note?: string | null }>(
+    `/cases/${caseId}/ticket`, {})
+
+// ── Procedures (playbooks) ─────────────────────────────────────────────────
+export interface PlaybookMeta { id: string; title: string; available: boolean }
+
+export const fetchPlaybooks = () =>
+  get<{ ok: true; playbooks: PlaybookMeta[] }>('/playbooks').then(d => d.playbooks)
+
+export const fetchCasePlaybook = (caseId: string) =>
+  get<{ ok: true; id: string; title: string; profile?: string; markdown: string }>(
+    `/cases/${caseId}/playbook`)
+
+// ── Ticket classification ──────────────────────────────────────────────────
+export interface Classification { category: string; impact: string; urgency: string }
+export interface PriorityInfo { priority: string; score: number; response_target_minutes: number }
+
+export const classifyCase = (caseId: string, c: Classification) =>
+  post<{ ok: true; classification: Classification; priority: PriorityInfo }>(
+    `/cases/${caseId}/classify`, c)
+
+// ── NOC availability ───────────────────────────────────────────────────────
+export interface NocCheck { check: string; ok: boolean; latency_ms: number | null }
+export interface NocHost {
+  host: string
+  criticality?: string
+  status: 'UP' | 'DEGRADED' | 'DOWN'
+  latency_ms?: number | null
+  checks: NocCheck[]
+  checks_passed: number
+  checks_total: number
+}
+export interface NocStatus {
+  ok: boolean
+  hosts: NocHost[]
+  checked_at?: string | null
+  note?: string | null
+  checks?: number
+}
+
+export const fetchNocStatus = () => get<NocStatus>('/noc/status')
+export const runNocCheck = () =>
+  post<NocStatus & { written?: number | null; write_error?: string | null }>('/noc/check', {})
+
+// ── Shift handover ─────────────────────────────────────────────────────────
+export interface ShiftOpenCase {
+  case_id: string
+  status: string
+  assignee?: string | null
+  priority?: string
+  priority_score?: number
+  criticality?: string
+}
+export interface ShiftSnapshot {
+  open_cases: ShiftOpenCase[]
+  open_count: number
+  escalated_count: number
+  closed_count: number
+}
+export interface Handover {
+  shift_id: string
+  segment: string
+  analyst: string
+  note: string
+  saved_at?: string
+  snapshot: ShiftSnapshot
+}
+export interface ShiftPreview {
+  ok: boolean
+  segment: string
+  shift_id: string
+  segments: string[]
+  snapshot: ShiftSnapshot
+  last_handover: Handover | null
+}
+
+export const fetchShift = (segment = '') =>
+  get<ShiftPreview>(`/shift${segment ? `?segment=${encodeURIComponent(segment)}` : ''}`)
+
+export const saveHandover = (payload: { analyst: string; note: string; segment: string }) =>
+  post<{ ok: true; handover: Handover }>('/shift/handover', payload)

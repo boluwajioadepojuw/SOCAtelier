@@ -91,14 +91,20 @@ export default function Tickets() {
                 <td style={td}>{c.behavior_count}</td>
                 <td style={{ ...td }}>
                   {c.osticket_ticket_id != null ? (
-                    <a
-                      href={`http://localhost:8080/scp/tickets.php?number=${c.osticket_ticket_id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{ color: "var(--teal)", textDecoration: "none" }}
-                    >
-                      #{c.osticket_ticket_id} &#8599;
-                    </a>
+                    c.ticket_system === "lynx-local" ? (
+                      <span style={{ color: "var(--amb)" }}>
+                        {String(c.osticket_ticket_id)} <span style={{ fontSize: 8, color: "var(--t3)" }}>local</span>
+                      </span>
+                    ) : (
+                      <a
+                        href={`http://localhost:8080/scp/tickets.php?number=${c.osticket_ticket_id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ color: "var(--teal)", textDecoration: "none" }}
+                      >
+                        #{c.osticket_ticket_id} &#8599;
+                      </a>
+                    )
                   ) : (
                     <button
                       onClick={() => openTicket(c.case_id)}

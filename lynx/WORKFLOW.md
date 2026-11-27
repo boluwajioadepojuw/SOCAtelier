@@ -25,7 +25,9 @@ L1 job is actually made of, and it is the loop a portfolio must show.
    note of at least 20 characters. There is no silent close.
 5. Ticketing is **100% human**: a ticket exists only because an analyst asked
    for that specific case (Tickets tab or `POST /api/cases/{id}/ticket`).
-   There is no bulk export and no `--auto` flag.
+   There is no bulk export and no `--auto` flag. With osTicket configured the
+   ticket is real; without it the console stores a labelled local record
+   (L-000x, system=lynx-local). Setup + API-key repair: docker/osticket/README.md
 6. Closure is **100% human**: the bridge only *reports* tickets closed upstream;
    it never changes a Lynx case status. Closing requires an outcome and a reason.
 

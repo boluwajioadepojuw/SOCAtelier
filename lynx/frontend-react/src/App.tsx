@@ -10,6 +10,7 @@ import Investigation from "./pages/Investigation"
 import ActionsLog from "./pages/ActionsLog"
 import HuntWorkbench from "./pages/HuntWorkbench"
 import CoverageMap from "./pages/CoverageMap"
+import Operations from "./pages/Operations"
 import PhishingLab from "./pages/PhishingLab"
 import Tickets from "./pages/Tickets"
 
@@ -27,6 +28,7 @@ function AppInner() {
         {activeView === "actions"       && <ActionsLog onNavigateToInvestigation={() => setActiveView("investigation")} />}
         {activeView === "hunt"          && <HuntWorkbench />}
         {activeView === "coverage"      && <CoverageMap />}
+        {activeView === "operations"    && <Operations />}
         {activeView === "phishing"      && <PhishingLab />}
         {activeView === "tickets"      && <Tickets />}
         {activeView === "investigation" && showRight && (

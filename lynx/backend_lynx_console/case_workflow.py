@@ -172,3 +172,138 @@ def load_assets(path):
             return json.load(fh).get("assets", [])
     except (OSError, ValueError):
         return []
+
+
+# --- ticket classification (NOC/SOC operator workflow) -----------------------
+TICKET_CATEGORIES = {
+    "PHISHING": "Phishing / email",
+    "MALWARE": "Malware / endpoint",
+    "PERSISTENCE": "Persistence",
+    "CREDENTIAL_ACCESS": "Credential access",
+    "LATERAL_MOVEMENT": "Lateral movement",
+    "RECON": "Scan / reconnaissance",
+    "IDENTITY": "Identity / logon",
+    "AVAILABILITY": "Availability / service",
+    "POLICY": "Policy / user request",
+    "OTHER": "Other",
+}
+
+IMPACT_LEVELS = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
+URGENCY_LEVELS = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
+
+# impact x urgency -> priority + response target (minutes)
+PRIORITY_MATRIX = (
+    (9, "P1", 15),
+    (6, "P2", 60),
+    (3, "P3", 240),
+    (0, "P4", 480),
+)
+
+
+def compute_priority(impact, urgency):
+    """Return {priority, score, response_target_minutes} or None if invalid."""
+    i = IMPACT_LEVELS.get((impact or "").upper())
+    u = URGENCY_LEVELS.get((urgency or "").upper())
+    if not i or not u:
+        return None
+    score = i * u
+    for threshold, code, target in PRIORITY_MATRIX:
+        if score >= threshold:
+            return {"priority": code, "score": score,
+                    "response_target_minutes": target}
+    return None
+
+
+def validate_classification(category, impact, urgency):
+    """Return (ok, problems). Classification is required before a ticket is opened."""
+    problems = []
+    if (category or "").upper() not in TICKET_CATEGORIES:
+        problems.append("category must be one of: " + ", ".join(TICKET_CATEGORIES))
+    if (impact or "").upper() not in IMPACT_LEVELS:
+        problems.append("impact must be one of: " + ", ".join(IMPACT_LEVELS))
+    if (urgency or "").upper() not in URGENCY_LEVELS:
+        problems.append("urgency must be one of: " + ", ".join(URGENCY_LEVELS))
+    return (len(problems) == 0, problems)
+
+
+# --- playbook resolution (procedure link per alert type) ---------------------
+PLAYBOOKS = {
+    "01": {"id": "01", "title": "Phishing email", "file": "01-phishing-email.md"},
+    "02": {"id": "02", "title": "Suspicious PowerShell", "file": "02-suspicious-powershell.md"},
+    "03": {"id": "03", "title": "Persistence", "file": "03-persistence.md"},
+    "04": {"id": "04", "title": "Credential access", "file": "04-credential-access.md"},
+    "05": {"id": "05", "title": "Many failed logins", "file": "05-many-failed-logins.md"},
+    "06": {"id": "06", "title": "File dropped / executed", "file": "06-file-dropped.md"},
+    "07": {"id": "07", "title": "Lateral movement", "file": "07-lateral-movement.md"},
+    "08": {"id": "08", "title": "Network scan / recon", "file": "08-network-scan.md"},
+    "00": {"id": "00", "title": "Triage method", "file": "TRIAGE_METHOD.md"},
+}
+
+_PLAYBOOK_KEYWORDS = (
+    ("01", ("phish", "email", "spear", "bec", "vishing")),
+    ("02", ("powershell", "encoded", "download_cradle", "iex", "base64_in_cmdline",
+            "wscript", "mshta", "certutil", "regsvr32", "rundll32", "msbuild", "installutil")),
+    ("03", ("persist", "runkey", "run_key", "schtasks", "at_job", "service_creation",
+            "startup", "cron", "systemd", "authorized_keys", "shell_config", "registry_run")),
+    ("04", ("lsass", "mimikatz", "sam_hive", "shadow", "ssh_key", "credential",
+            "history_dump", "ptrace", "mimipenguin")),
+    ("05", ("brute", "failed_login", "ssh_attempt", "sudo_failure", "spray", "logon_failure")),
+    ("06", ("dropped", "exe_dropped", "binary_dropped", "file_drop", "temp")),
+    ("07", ("lateral", "psexec", "rdp", "smb", "winrs", "psremoting")),
+    ("08", ("scan", "ping_sweep", "nmap", "port_probe", "port_scan", "recon")),
+)
+
+
+def playbook_for(profile_name, description=""):
+    """Resolve the procedure for an alert type. Falls back to the triage method."""
+    text = ((profile_name or "") + " " + (description or "")).lower()
+    for book_id, keywords in _PLAYBOOK_KEYWORDS:
+        if any(k in text for k in keywords):
+            return PLAYBOOKS[book_id]
+    return PLAYBOOKS["00"]
+
+
+# --- shift handover ----------------------------------------------------------
+SHIFT_SEGMENTS = ("07-15", "15-23", "23-07")
+
+
+def shift_id_for(segment, when=None):
+    """Stable shift id, e.g. 2026-11-27T23-07."""
+    from datetime import datetime, timezone
+    now = when or datetime.now(timezone.utc)
+    return f"{now.date().isoformat()}_{segment or 'unknown'}"
+
+
+def build_handover(segment, analyst, note, cases):
+    """Return the handover document: snapshot + the analyst's note."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    open_cases, escalated, closed = [], 0, 0
+    for case in cases:
+        status = (case.get("status") or "OPEN").upper()
+        if status == "ESCALATED":
+            escalated += 1
+        if status == "CLOSED":
+            closed += 1
+        if status in ("OPEN", "INVESTIGATING", "ESCALATED"):
+            open_cases.append({
+                "case_id": case.get("case_id"),
+                "status": status,
+                "assignee": case.get("assignee"),
+                "priority": case.get("priority"),
+                "priority_score": case.get("priority_score"),
+                "criticality": (case.get("asset") or {}).get("criticality"),
+            })
+    return {
+        "shift_id": shift_id_for(segment, now),
+        "segment": segment if segment in SHIFT_SEGMENTS else "unknown",
+        "analyst": analyst,
+        "note": (note or "").strip(),
+        "saved_at": now.isoformat().replace("+00:00", "Z"),
+        "snapshot": {
+            "open_cases": open_cases,
+            "open_count": len(open_cases),
+            "escalated_count": escalated,
+            "closed_count": closed,
+        },
+    }

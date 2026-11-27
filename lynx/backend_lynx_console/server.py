@@ -23,10 +23,13 @@ Run:
     python -m uvicorn app:app --host 0.0.0.0 --port 8000
 """
 
+import json
 import os
+import re
 import sys
 _LYNX_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for _sub in ("tree_process_tree_builder", "hunt_templates", "phishing_analyzer"):
+for _sub in ("tree_process_tree_builder", "hunt_templates", "phishing_analyzer",
+             "quality", "bridge_osticket_ticket_automation"):
     sys.path.insert(0, os.path.join(_LYNX_DIR, _sub))
 
 from fastapi import FastAPI, HTTPException
@@ -35,8 +38,10 @@ from elasticsearch import Elasticsearch
 from datetime import datetime, timezone
 
 from case_workflow import (
-    CLOSURE_OUTCOMES, action_for_status, build_escalation_pack,
-    case_context, load_assets, validate_closure, validate_transition,
+    CLOSURE_OUTCOMES, IMPACT_LEVELS, PLAYBOOKS, SHIFT_SEGMENTS, TICKET_CATEGORIES,
+    URGENCY_LEVELS, action_for_status, build_escalation_pack, build_handover,
+    case_context, compute_priority, load_assets, playbook_for, shift_id_for,
+    validate_classification, validate_closure, validate_transition,
 )
 
 ES_URL  = os.environ.get("ES_URL",  "http://localhost:9200")
@@ -57,6 +62,11 @@ LINUX_VICTIM_IP = os.environ.get("LINUX_VICTIM_IP", "192.168.56.102")
 # Lab asset inventory: the queue needs business context, not only detector
 # risk. A missing file yields an empty inventory (unknown hosts = low trust).
 ASSETS = load_assets(os.path.join(_LYNX_DIR, "assets.json"))
+
+# Operations content served to the console: procedures and the triage method.
+_REPO_ROOT = os.path.dirname(_LYNX_DIR)
+OPERATIONS_DIR = os.path.join(_REPO_ROOT, "operations")
+PLAYBOOK_DIR = os.path.join(OPERATIONS_DIR, "playbooks")
 
 app = FastAPI(title="Lynx SOC Console")
 
@@ -85,7 +95,9 @@ async def get_cases():
                     "grouped_by", "blast_radius", "highest_severity", "severity",
                     "tactics_seen", "risk_score", "case_summary", "created_at",
                     "osticket_ticket_id", "assignee", "closure_outcome",
-                    "closure_note", "escalated_at", "triage_notes"
+                    "closure_note", "escalated_at", "triage_notes",
+                    "ticket_category", "impact", "urgency", "priority",
+                    "priority_target_minutes", "ticket_system", "ticket_opened_at"
                 ]
             }
         )
@@ -385,7 +397,14 @@ async def get_process_tree(behavior_id: str, ts: str = ""):
         return {"ok": True, **tree}
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Tree build failed: {str(e)}")
+        # Raw-event indices can legitimately be absent (archived replay, fresh
+        # cluster). Return the locked empty-tree contract with a reason so the
+        # console shows "no lineage available" instead of a broken panel.
+        return {"ok": True, "nodes": [], "edges": [], "root": None,
+                "node_count": 0, "behavior_pid": None,
+                "window": {"start": None, "end": None},
+                "available": False,
+                "reason": f"raw telemetry unavailable: {e}"}
 
 
 # ---------------------------------------------------------------------------
@@ -899,13 +918,28 @@ def _find_case(case_id):
 
 
 def _update_case(case_id, script, params):
-    """Apply a scripted update to one case; returns the updated doc count."""
-    resp = es.update_by_query(index="lynx-cases", body={
-        "script": {"source": script, "params": params},
-        "query": {"term": {"case_id.keyword": case_id}},
-        "refresh": True,
-    })
-    return resp.get("updated", 0)
+    """Apply a scripted update to one case; returns the updated doc count.
+
+    Uses the documented _id (case ids are the document ids) with retries, and
+    falls back to update_by_query with conflicts=proceed for older documents
+    whose _id is not the case id. Without the conflict handling a document
+    written concurrently (e.g. the bridge marking a ticket) raises 409.
+    """
+    try:
+        resp = es.update(
+            index="lynx-cases", id=case_id,
+            script={"source": script, "params": params},
+            refresh=True, retry_on_conflict=5,
+        )
+        return 1 if resp.get("result") in ("updated", "created", "noop") else 0
+    except Exception:
+        resp = es.update_by_query(
+            index="lynx-cases",
+            body={"script": {"source": script, "params": params},
+                  "query": {"term": {"case_id.keyword": case_id}}},
+            conflicts="proceed", refresh=True,
+        )
+        return resp.get("updated", 0)
 
 
 def _log_action(case_id, action, note=None, actor="analyst", behavior_id=None):
@@ -1047,22 +1081,259 @@ async def escalate_case(case_id: str, payload: dict):
 
 @app.post("/api/cases/{case_id}/ticket")
 async def open_ticket(case_id: str):
-    """Open an osTicket ticket for this case ON ANALYST REQUEST (manual queue)."""
+    """Open a ticket ON ANALYST REQUEST (manual queue).
+
+    Uses the real osTicket bridge. If osTicket is not configured/reachable, the
+    analyst still gets a ticket record: a clearly labelled LOCAL ticket stored in
+    lynx-tickets (system=lynx-local). Nothing is automatic either way.
+    """
     case = _find_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
     if case.get("osticket_ticket_id"):
-        return {"ok": True, "ticket_id": case["osticket_ticket_id"], "already": True}
+        system = case.get("ticket_system") or "osticket"
+        if not case.get("ticket_system"):
+            _update_case(case_id, "ctx._source.ticket_system = params.s", {"s": system})
+        return {"ok": True, "ticket_id": case["osticket_ticket_id"],
+                "already": True, "system": system}
+
+    ticket_id, error, system = None, None, "osticket"
     try:
         from osticket_bridge import export_single
+        ticket_id, error = export_single(case_id)
     except Exception as exc:
-        return {"ok": False, "error": f"osTicket bridge unavailable: {exc}"}
-    ticket_id, error = export_single(case_id)
-    if ticket_id is None:
-        return {"ok": False, "error": error or "osTicket export failed"}
-    _log_action(case_id, "TICKET_OPENED", note=f"osTicket #{ticket_id}")
-    return {"ok": True, "ticket_id": ticket_id}
+        error = f"osTicket bridge unavailable: {exc}"
 
+    if ticket_id is None:
+        # Human still needs a record. Local ticket, labelled as local.
+        system = "lynx-local"
+        try:
+            seq = es.count(index="lynx-tickets")["count"] + 1
+        except Exception:
+            seq = 1
+        ticket_id = f"L-{seq:04d}"
+        now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+        try:
+            es.index(index="lynx-tickets", document={
+                "ticket_id": ticket_id,
+                "case_id": case_id,
+                "title": f"Lynx case {case_id}",
+                "severity": case.get("highest_severity"),
+                "created_at": now,
+                "created_by": "analyst",
+                "system": system,
+                "reason": error,
+            }, refresh=True)
+        except Exception as exc:
+            return {"ok": False, "error": f"cannot create ticket record: {exc}"}
+
+    updated = _update_case(case_id, (
+        "ctx._source.osticket_ticket_id = params.ticket; "
+        "ctx._source.ticket_system = params.system; "
+        "ctx._source.ticket_opened_at = params.now"), {
+        "ticket": str(ticket_id), "system": system,
+        "now": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")})
+    if not updated:
+        return {"ok": False, "error": "ticket created but not saved on the case"}
+
+    _log_action(case_id, "TICKET_OPENED", note=f"{system} ticket {ticket_id}")
+    return {"ok": True, "ticket_id": ticket_id, "system": system,
+            "local": system == "lynx-local", "note": error}
+
+
+@app.get("/api/tickets")
+async def list_tickets(limit: int = 50):
+    """Ticket records created from the console (local fallback or osTicket ids)."""
+    try:
+        resp = es.search(index="lynx-tickets", body={
+            "size": limit, "sort": [{"created_at": {"order": "desc"}}]})
+        return {"ok": True, "tickets": [h["_source"] for h in resp["hits"]["hits"]]}
+    except Exception:
+        return {"ok": True, "tickets": []}
+
+
+
+# ---------------------------------------------------------------------------
+# NOC/SOC operator features: procedures per alert, ticket classification,
+# availability monitoring and shift handover. All human-triggered.
+# ---------------------------------------------------------------------------
+def _playbook_file(book):
+    if book["id"] == "00":
+        return os.path.join(OPERATIONS_DIR, book["file"])
+    return os.path.join(PLAYBOOK_DIR, book["file"])
+
+
+def _playbook_markdown(book):
+    try:
+        with open(_playbook_file(book), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError as exc:
+        return f"Cannot read playbook {book['file']}: {exc}"
+
+
+@app.get("/api/playbooks")
+async def list_playbooks():
+    """The written procedures an operator can open from a case."""
+    out = []
+    for book in PLAYBOOKS.values():
+        out.append({"id": book["id"], "title": book["title"],
+                    "available": os.path.exists(_playbook_file(book))})
+    out.sort(key=lambda b: b["id"])
+    return {"ok": True, "playbooks": out}
+
+
+@app.get("/api/playbooks/{book_id}")
+async def get_playbook(book_id: str):
+    if not re.fullmatch(r"[0-9]{2}", book_id or "") or book_id not in PLAYBOOKS:
+        raise HTTPException(status_code=404, detail=f"Unknown playbook {book_id}")
+    book = PLAYBOOKS[book_id]
+    return {"ok": True, "id": book["id"], "title": book["title"],
+            "markdown": _playbook_markdown(book)}
+
+
+@app.get("/api/cases/{case_id}/playbook")
+async def get_case_playbook(case_id: str):
+    """Resolve the procedure for a case from its first behaviour profile."""
+    profile, description = None, ""
+    try:
+        resp = es.search(index="lynx-behaviors", body={
+            "size": 1, "query": {"term": {"case_id.keyword": case_id}},
+            "sort": [{"timestamp": {"order": "asc"}}],
+            "_source": ["profile", "description"]})
+        hits = resp["hits"]["hits"]
+        if hits:
+            profile = hits[0]["_source"].get("profile")
+            description = hits[0]["_source"].get("description") or ""
+    except Exception:
+        pass
+    book = playbook_for(profile, description)
+    return {"ok": True, "id": book["id"], "title": book["title"],
+            "profile": profile, "markdown": _playbook_markdown(book)}
+
+
+@app.post("/api/cases/{case_id}/classify")
+async def classify_case(case_id: str, payload: dict):
+    """Ticket classification: category + impact x urgency -> priority."""
+    category = (payload.get("category") or "").upper()
+    impact = (payload.get("impact") or "").upper()
+    urgency = (payload.get("urgency") or "").upper()
+    ok, problems = validate_classification(category, impact, urgency)
+    if not ok:
+        return {"ok": False, "error": "incomplete classification", "problems": problems}
+    priority = compute_priority(impact, urgency)
+    if not _find_case(case_id):
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    updated = _update_case(case_id, (
+        "ctx._source.ticket_category = params.category; "
+        "ctx._source.impact = params.impact; "
+        "ctx._source.urgency = params.urgency; "
+        "ctx._source.priority = params.priority; "
+        "ctx._source.priority_target_minutes = params.target"), {
+        "category": category, "impact": impact, "urgency": urgency,
+        "priority": priority["priority"], "target": priority["response_target_minutes"]})
+    if not updated:
+        return {"ok": False, "error": "classification not saved"}
+    _log_action(case_id, "NOTE", note=(
+        f"classified {category}, impact {impact}, urgency {urgency} "
+        f"-> {priority['priority']} (target {priority['response_target_minutes']} min)"))
+    return {"ok": True, "case_id": case_id,
+            "classification": {"category": category, "impact": impact, "urgency": urgency},
+            "priority": priority}
+
+
+@app.get("/api/noc/status")
+async def noc_status():
+    """Latest availability checks per host (NOC half of the operator role)."""
+    try:
+        resp = es.search(index="lynx-noc", body={
+            "size": 500, "sort": [{"@timestamp": {"order": "desc"}}],
+            "_source": ["@timestamp", "host", "criticality", "check", "ok", "latency_ms"]})
+        hits = [h["_source"] for h in resp["hits"]["hits"]]
+    except Exception as exc:
+        return {"ok": True, "hosts": [], "checked_at": None,
+                "note": f"no NOC data yet ({type(exc).__name__})"}
+    if not hits:
+        return {"ok": True, "hosts": [], "checked_at": None,
+                "note": "no checks recorded yet: run the checks button"}
+    latest = {}
+    for row in hits:  # newest first
+        latest.setdefault((row.get("host"), row.get("check")), row)
+    rows = list(latest.values())
+    from availability_probe import summarise
+    return {"ok": True, "hosts": summarise(rows),
+            "checked_at": rows[0].get("@timestamp") if rows else None,
+            "checks": len(rows), "note": None}
+
+
+@app.post("/api/noc/check")
+async def noc_check():
+    """Run the availability checks now (human-triggered, like a NOC shift check)."""
+    from availability_probe import run_probe, specs_from_assets, summarise, write_to_es
+    specs = specs_from_assets(ASSETS)
+    rows = run_probe(specs)
+    written, write_error = None, None
+    try:
+        written = write_to_es(rows)
+    except Exception as exc:
+        write_error = str(exc)
+    return {"ok": True, "hosts": summarise(rows), "checks": len(rows),
+            "written": written, "write_error": write_error}
+
+
+def _cases_for_shift(size=300):
+    resp = es.search(index="lynx-cases", body={
+        "size": size,
+        "_source": ["case_id", "status", "assignee", "risk_score", "grouped_by",
+                    "created_at", "priority", "priority_score", "ticket_category"]})
+    return [case_context(h["_source"], ASSETS) for h in resp["hits"]["hits"]]
+
+
+@app.get("/api/shift")
+async def get_shift(segment: str = ""):
+    """Current shift preview: open cases, snapshot, and the last handover."""
+    try:
+        cases = _cases_for_shift()
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    draft = build_handover(segment or "unknown", "analyst", "", cases)
+    last = None
+    try:
+        resp = es.search(index="lynx-shifts", body={
+            "size": 1, "sort": [{"saved_at": {"order": "desc"}}]})
+        hits = resp["hits"]["hits"]
+        if hits:
+            last = hits[0]["_source"]
+    except Exception:
+        pass
+    return {"ok": True, "segment": segment, "shift_id": draft["shift_id"],
+            "segments": list(SHIFT_SEGMENTS), "snapshot": draft["snapshot"],
+            "last_handover": last}
+
+
+@app.post("/api/shift/handover")
+async def save_handover(payload: dict):
+    """Save the end-of-shift handover note. Human action, written record."""
+    analyst = (payload.get("analyst") or "analyst").strip()
+    note = (payload.get("note") or "").strip()
+    segment = payload.get("segment") or "unknown"
+    if len(note) < 10:
+        return {"ok": False, "error": "handover note must be at least 10 characters"}
+    try:
+        doc = build_handover(segment, analyst, note, _cases_for_shift())
+        es.index(index="lynx-shifts", document=doc, refresh=True)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "handover": doc}
+
+
+@app.get("/api/shift/handovers")
+async def list_handovers(limit: int = 10):
+    try:
+        resp = es.search(index="lynx-shifts", body={
+            "size": limit, "sort": [{"saved_at": {"order": "desc"}}]})
+        return {"ok": True, "handovers": [h["_source"] for h in resp["hits"]["hits"]]}
+    except Exception:
+        return {"ok": True, "handovers": []}
 
 # ---------------------------------------------------------------------------
 # GET /api/hunt/templates

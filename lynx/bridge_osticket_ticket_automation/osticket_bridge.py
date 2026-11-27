@@ -35,6 +35,9 @@ ES_PASS = os.environ.get("ES_PASS", "")
 
 OSTICKET_URL = os.environ.get("OSTICKET_URL", "").rstrip("/")
 OSTICKET_API_KEY = os.environ.get("OSTICKET_API_KEY", "")
+# osTicket 1.17 serves the JSON API at /api/tickets.json. Do not use the
+# /api/http.php path: it answers 400 "URL not supported" on this build.
+OSTICKET_API_PATH = os.environ.get("OSTICKET_API_PATH", "/api/tickets.json")
 OSTICKET_DEPT_ID = os.environ.get("OSTICKET_DEPT_ID", "1")
 OSTICKET_PRIORITY_ID = os.environ.get("OSTICKET_PRIORITY_ID", "2")
 OSTICKET_TOPIC_ID = os.environ.get("OSTICKET_TOPIC_ID", "1")
@@ -116,13 +119,19 @@ def export_case(case_id, case):
         "X-API-Key": OSTICKET_API_KEY,
         "Content-Type": "application/json",
     }
-    url = f"{OSTICKET_URL}/api/tickets.json"
+    url = f"{OSTICKET_URL}{OSTICKET_API_PATH}"
     resp = requests.post(url, headers=headers,
                          data=json.dumps(ticket_payload(case_id, case)),
                          timeout=15)
     if resp.status_code != 201:
+        hint = ""
+        if resp.status_code == 401:
+            hint = (" -- API key rejected: missing key, or its IP does not match this "
+                    "docker network. Run docker/osticket/bootstrap_api_key.sh")
+        elif resp.status_code == 400:
+            hint = " -- payload rejected: check OSTICKET_DEPT_ID / OSTICKET_TOPIC_ID exist"
         print(f"[FAIL] osTicket returned {resp.status_code} for {case_id}: "
-              f"{resp.text[:200]}")
+              f"{resp.text[:200]}{hint}")
         return None
     try:
         data = resp.json()
@@ -162,6 +171,7 @@ def mark_exported(case_id, ticket_id):
         index=CASES_INDEX,
         id=case_id,
         doc={"osticket_ticket_id": str(ticket_id),
+             "ticket_system": "osticket",
              "osticket_exported_at": datetime.now(timezone.utc).isoformat()},
     )
 
@@ -175,10 +185,12 @@ def closed_ticket_numbers():
     """
     import subprocess
     try:
+        # osTicket has no status column: status_id joins ost_ticket_status.
         out = subprocess.run(
             ["docker", "exec", "osticket-db-1", "sh", "-c",
              'mariadb -uosticket -p"$MYSQL_PASSWORD" osticket -N -e '
-             '"SELECT number FROM ost_ticket WHERE status=\\"closed\\""'],
+             '"SELECT t.number FROM ost_ticket t JOIN ost_ticket_status s '
+             'ON t.status_id = s.id WHERE s.name = \\"closed\\""'],
             capture_output=True, text=True, timeout=30)
     except (subprocess.SubprocessError, OSError) as exc:
         print(f"[WARN] closed-ticket query failed: {exc}")

@@ -2,7 +2,7 @@ import { createContext, useContext, useState } from "react"
 import type { ReactNode } from "react"
 import type { Case, Behavior } from "./types"
 
-export type View = "investigation" | "actions" | "hunt" | "coverage" | "phishing" | "tickets"
+export type View = "investigation" | "actions" | "hunt" | "coverage" | "operations" | "phishing" | "tickets"
 
 export interface HuntPivot {
   templateId: string

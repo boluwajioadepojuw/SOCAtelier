@@ -6,7 +6,8 @@
 #
 #   docker compose -f docker/osticket/docker-compose.yml up -d
 #   -> web:    http://localhost:8080  (first-run installer)
-#   -> api:    http://localhost:8080/api/http.php/tickets.json
+#   -> api:    http://localhost:8080/api/tickets.json   (not /api/http.php: 400)
+#   -> key:    bash docker/osticket/bootstrap_api_key.sh
 
 services:
   db:

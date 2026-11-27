@@ -32,6 +32,14 @@ export interface Case {
   escalated_at?: string | null
   triage_notes?: { note: string; actor?: string; at: string }[]
   escalation_pack?: Record<string, unknown> | null
+  ticket_system?: string
+  ticket_opened_at?: string
+  // Ticket classification (operator workflow, case_workflow.py)
+  ticket_category?: string
+  impact?: string
+  urgency?: string
+  priority?: string
+  priority_target_minutes?: number
   // Queue context computed by the backend (case_workflow.case_context)
   priority_score?: number
   risk_band?: string

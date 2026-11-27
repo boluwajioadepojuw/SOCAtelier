@@ -1,10 +1,30 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { addCaseNote, assignCase, createTicket, escalateCase, updateCaseStatus } from "../api"
+import { useLynx } from "../LynxContext"
+import { addCaseNote, assignCase, classifyCase, createTicket, escalateCase, fetchCasePlaybook, updateCaseStatus } from "../api"
 import type { Case } from "../types"
 
 // The L1 decision loop: assign -> triage note -> escalate with a handoff pack,
 // or close with an outcome and a written reason. See lynx/WORKFLOW.md.
+
+const CATEGORIES: { value: string; label: string }[] = [
+  { value: "PHISHING", label: "Phishing / email" },
+  { value: "MALWARE", label: "Malware / endpoint" },
+  { value: "PERSISTENCE", label: "Persistence" },
+  { value: "CREDENTIAL_ACCESS", label: "Credential access" },
+  { value: "LATERAL_MOVEMENT", label: "Lateral movement" },
+  { value: "RECON", label: "Scan / reconnaissance" },
+  { value: "IDENTITY", label: "Identity / logon" },
+  { value: "AVAILABILITY", label: "Availability / service" },
+  { value: "POLICY", label: "Policy / user request" },
+  { value: "OTHER", label: "Other" },
+]
+
+const LEVELS: { value: string; label: string }[] = [
+  { value: "LOW", label: "Low" },
+  { value: "MEDIUM", label: "Medium" },
+  { value: "HIGH", label: "High" },
+]
 
 const CLOSURE_OUTCOMES: { value: string; label: string }[] = [
   { value: "FALSE_POSITIVE", label: "False positive — rule fired on legitimate activity" },
@@ -41,6 +61,12 @@ function lines(text: string): string[] {
 
 export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) {
   const qc = useQueryClient()
+  const { setSelectedCase } = useLynx()
+
+  function patchCase(patch: Partial<Case>) {
+    // keep the panel in sync with what the backend just stored
+    setSelectedCase({ ...selectedCase, ...patch })
+  }
   const [open, setOpen] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -51,6 +77,10 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
   const [evidence, setEvidence] = useState("")
   const [outcome, setOutcome] = useState("FALSE_POSITIVE")
   const [closeNote, setCloseNote] = useState("")
+  const [category, setCategory] = useState("OTHER")
+  const [impact, setImpact] = useState("MEDIUM")
+  const [urgency, setUrgency] = useState("MEDIUM")
+  const [procedure, setProcedure] = useState<{ title: string; markdown: string } | null>(null)
 
   async function run(fn: () => Promise<void>) {
     setBusy(true)
@@ -101,11 +131,21 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
           {selectedCase.asset_criticality ? <> ({selectedCase.asset_criticality})</> : null}
           {typeof selectedCase.priority_score === "number" ? <> · priority {selectedCase.priority_score}</> : null}
         </div>
+        {selectedCase.priority
+          ? <div>class <strong style={{ color: "var(--t1)" }}>{selectedCase.priority}</strong>
+              {selectedCase.ticket_category ? <> · {selectedCase.ticket_category.toLowerCase()}</> : null}
+              {selectedCase.priority_target_minutes ? <> · target {selectedCase.priority_target_minutes}m</> : null}
+            </div>
+          : <div>not classified yet</div>}
         {ticket ? <div>ticket <strong style={{ color: "var(--t1)" }}>#{String(ticket)}</strong></div> : <div>no ticket yet (manual)</div>}
       </div>
 
       <button
-        onClick={() => run(async () => { await assignCase(selectedCase.case_id); setMessage("Case assigned to you") })}
+        onClick={() => run(async () => {
+          const r = await assignCase(selectedCase.case_id)
+          patchCase({ assignee: r.assignee })
+          setMessage("Case assigned to you")
+        })}
         disabled={busy || closed}
         style={{ ...input, marginBottom: 4, cursor: closed ? "not-allowed" : "pointer", opacity: closed ? 0.45 : 1, textAlign: "left" }}
       >Take case ({selectedCase.assignee ? "reassign to me" : "assign to me"})</button>
@@ -176,6 +216,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
           <button
             onClick={() => run(async () => {
               await updateCaseStatus(selectedCase.case_id, { status: "CLOSED", outcome, note: closeNote.trim() })
+              patchCase({ status: "CLOSED", closure_outcome: outcome, closure_note: closeNote.trim() })
               setOpen(null); setCloseNote(""); setMessage("Case closed: " + outcome)
             })}
             disabled={busy || closeNote.trim().length < 20}
@@ -184,10 +225,60 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
         </div>
       )}
 
+      <div style={section}>Procedure</div>
+      <button
+        onClick={() => run(async () => {
+          const book = await fetchCasePlaybook(selectedCase.case_id)
+          setProcedure({ title: book.title, markdown: book.markdown })
+        })}
+        disabled={busy}
+        style={{ ...input, marginBottom: 6, cursor: "pointer", textAlign: "left" }}
+      >{procedure ? "Reload procedure" : "Open procedure for this alert"}</button>
+      {procedure && (
+        <div style={{
+          maxHeight: 220, overflow: "auto", background: "var(--bg3)", border: "1px solid var(--ln2)",
+          borderRadius: 3, padding: "6px 8px", marginBottom: 6,
+        }}>
+          <div style={{ ...label, marginBottom: 4 }}>{procedure.title}</div>
+          <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)", lineHeight: 1.5 }}>
+            {procedure.markdown}
+          </pre>
+        </div>
+      )}
+
+      <div style={section}>Ticket classification</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+        <select value={category} onChange={e => setCategory(e.target.value)} style={{ ...input, marginBottom: 4 }}>
+          {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+        </select>
+        <select value={impact} onChange={e => setImpact(e.target.value)} style={{ ...input, marginBottom: 4 }}>
+          {LEVELS.map(l => <option key={l.value} value={l.value}>impact: {l.label}</option>)}
+        </select>
+        <select value={urgency} onChange={e => setUrgency(e.target.value)} style={{ ...input, marginBottom: 4 }}>
+          {LEVELS.map(l => <option key={l.value} value={l.value}>urgency: {l.label}</option>)}
+        </select>
+        <button
+          onClick={() => run(async () => {
+            const res = await classifyCase(selectedCase.case_id, { category, impact, urgency })
+            patchCase({
+              ticket_category: res.classification.category,
+              impact: res.classification.impact,
+              urgency: res.classification.urgency,
+              priority: res.priority.priority,
+              priority_target_minutes: res.priority.response_target_minutes,
+            })
+            setMessage(`Classified: ${res.classification.category} -> ${res.priority.priority} (target ${res.priority.response_target_minutes} min)`)
+          })}
+          disabled={busy}
+          style={{ padding: "5px 8px", border: "1px solid var(--amb)", color: "var(--amb)", background: "transparent", borderRadius: 3, fontSize: 10, cursor: "pointer" }}
+        >Apply class</button>
+      </div>
+
       <div style={section}>Ticketing (manual by design)</div>
       <button
         onClick={() => run(async () => {
           const r = await createTicket(selectedCase.case_id)
+          patchCase({ osticket_ticket_id: r.ticket_id, ticket_system: r.local ? "lynx-local" : "osticket" })
           setMessage(r.already ? `Already ticketed: #${r.ticket_id}` : `Ticket #${r.ticket_id} opened`)
         })}
         disabled={busy || !!ticket}
