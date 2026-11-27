@@ -925,7 +925,7 @@ function IntelPanel({ networkEvents, alerts, summary }: {
 
 // ─── Empty state ──────────────────────────────────────────────────────────────
 
-function EmptyState({ window: win }: { window: { start: string; end: string } }) {
+function EmptyState({ window: win, note }: { window: { start: string; end: string }; note?: string }) {
   return (
     <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
       <div style={{
@@ -951,6 +951,7 @@ function EmptyState({ window: win }: { window: { start: string; end: string } })
           { label: "Sources checked", value: "Suricata EVE | filebeat-* index" },
           { label: "Query window",    value: `${fmtTs(win.start)} → ${fmtTs(win.end)}` },
           { label: "Filter",          value: "src_ip OR dest_ip = victim host" },
+          ...(note ? [{ label: "Why empty", value: note }] : []),
         ].map(({ label, value }) => (
           <div key={label} style={{ display: "flex", gap: 12, marginBottom: 7 }}>
             <span style={{ fontSize: 11, color: "var(--t4)", flexShrink: 0, width: 110 }}>{label}</span>
@@ -997,9 +998,10 @@ interface CrossLayerTabProps {
   behaviorId: string
   behaviorTs: string
   behavior?: BehaviorContext
+  note?: string
 }
 
-export default function CrossLayerTab({ behaviorId, behavior }: CrossLayerTabProps) {
+export default function CrossLayerTab({ behaviorId, behavior, note }: CrossLayerTabProps) {
   const [eventsExpanded, setEventsExpanded] = useState(false)
 
   const { data, isLoading, isError } = useQuery<NetworkContextResponse>({
@@ -1015,7 +1017,7 @@ export default function CrossLayerTab({ behaviorId, behavior }: CrossLayerTabPro
         flex: 1, display: "flex", alignItems: "center", justifyContent: "center",
         color: "var(--t3)", fontSize: 10, fontFamily: "var(--mono)", background: "var(--bg0)",
       }}>
-        querying suricata telemetry…
+        Loading network data…
       </div>
     )
   }
@@ -1032,7 +1034,7 @@ export default function CrossLayerTab({ behaviorId, behavior }: CrossLayerTabPro
   }
 
   if (!data.has_network_data) {
-    return <EmptyState window={data.window} />
+    return <EmptyState window={data.window} note={note} />
   }
 
   const chain = behavior

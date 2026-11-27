@@ -35,7 +35,7 @@ for _sub in ("tree_process_tree_builder", "hunt_templates", "phishing_analyzer",
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from elasticsearch import Elasticsearch
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from case_workflow import (
     CLOSURE_OUTCOMES, IMPACT_LEVELS, PLAYBOOKS, SHIFT_SEGMENTS, TICKET_CATEGORIES,
@@ -427,7 +427,6 @@ async def get_process_tree(behavior_id: str, ts: str = ""):
 async def get_network_context(behavior_id: str):
     """
     Cross-layer correlation for a behavior."""
-    from datetime import timedelta
 
     # Step 1: fetch behavior timestamp + host
     try:
@@ -1387,6 +1386,84 @@ async def case_diagnostics(case_id: str):
             "network": {"available": ndr_available, "docs": ndr_docs, "error": ndr_error},
             "notes": notes}
 
+
+
+@app.get("/api/cases/{case_id}/raw_events")
+async def case_raw_events(case_id: str, limit: int = 100):
+    """Raw telemetry documents for a case: archived evidence, or live indices."""
+    case = _find_case(case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    host = (case.get("grouped_by") or {}).get("shared_host") or case.get("host")
+
+    first_ts = last_ts = None
+    try:
+        resp = es.search(index="lynx-behaviors", body={
+            "size": 0, "query": {"term": {"case_id.keyword": case_id}},
+            "aggs": {"min_ts": {"min": {"field": "timestamp"}},
+                     "max_ts": {"max": {"field": "timestamp"}}}})
+        agg = resp.get("aggregations") or {}
+        first_ts = (agg.get("min_ts") or {}).get("value_as_string")
+        last_ts = (agg.get("max_ts") or {}).get("value_as_string")
+    except Exception:
+        pass
+
+    start = end = None
+    if first_ts and last_ts:
+        start = (datetime.fromisoformat(first_ts.replace("Z", "+00:00"))
+                 - timedelta(minutes=15)).isoformat()
+        end = (datetime.fromisoformat(last_ts.replace("Z", "+00:00"))
+               + timedelta(minutes=15)).isoformat()
+
+    if not (host and start and end):
+        return {"ok": True, "events": [], "count": 0,
+                "window": {"start": start, "end": end},
+                "note": "no behaviour records: nothing to anchor a raw-event window"}
+
+    try:
+        resp = es.search(
+            index=",".join(RAW_TREE_INDEXES),
+            ignore_unavailable=True, allow_no_indices=True,
+            body={"size": min(limit, 500),
+                  "query": {"bool": {"must": [{"term": {"host.name": host}}],
+                                     "filter": [{"range": {"@timestamp": {"gte": start, "lte": end}}}]}},
+                  "sort": [{"@timestamp": {"order": "asc"}}],
+                  "_source": ["@timestamp", "event.code", "event.dataset",
+                              "process.name", "process.executable", "process.command_line",
+                              "process.pid", "process.parent.pid", "process.parent.executable",
+                              "winlog.event_id", "winlog.event_data.Image",
+                              "winlog.event_data.CommandLine", "winlog.event_data.ParentImage",
+                              "winlog.event_data.ProcessId", "winlog.event_data.ParentProcessId",
+                              "winlog.event_data.TargetObject", "winlog.event_data.TargetFilename",
+                              "data_origin", "synthetic", "_evidence_file"]})
+    except Exception as exc:
+        return {"ok": True, "events": [], "count": 0, "error": str(exc)[:160],
+                "window": {"start": start, "end": end}}
+
+    events = []
+    for hit in resp["hits"]["hits"]:
+        src = hit["_source"]
+        ed = ((src.get("winlog") or {}).get("event_data") or {})
+        proc = src.get("process") or {}
+        parent = proc.get("parent") or {}
+        events.append({
+            "id": hit["_id"],
+            "timestamp": src.get("@timestamp"),
+            "event_code": str((src.get("event") or {}).get("code")
+                              or (src.get("winlog") or {}).get("event_id") or ""),
+            "image": ed.get("Image") or proc.get("executable") or "",
+            "command_line": ed.get("CommandLine") or proc.get("command_line") or "",
+            "parent_image": ed.get("ParentImage") or parent.get("executable") or "",
+            "pid": ed.get("ProcessId") or proc.get("pid"),
+            "ppid": ed.get("ParentProcessId") or parent.get("pid"),
+            "target": ed.get("TargetObject") or ed.get("TargetFilename") or "",
+            "evidence_file": src.get("_evidence_file"),
+            "synthetic_pid": bool((src.get("synthetic") or {}).get("pid")),
+            "data_origin": src.get("data_origin"),
+        })
+    return {"ok": True, "events": events, "count": len(events),
+            "window": {"start": start, "end": end},
+            "note": None if events else "no raw documents for this host and window"}
 
 @app.get("/api/shift")
 async def get_shift(segment: str = ""):

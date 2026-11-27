@@ -243,3 +243,23 @@ export interface CaseDiagnostics {
 
 export const fetchCaseDiagnostics = (caseId: string) =>
   get<CaseDiagnostics>(`/cases/${caseId}/diagnostics`)
+
+// ── Raw telemetry documents for a case ─────────────────────────────────────
+export interface RawEvent {
+  id: string
+  timestamp?: string
+  event_code: string
+  image?: string
+  command_line?: string
+  parent_image?: string
+  pid?: string | number | null
+  ppid?: string | number | null
+  target?: string
+  evidence_file?: string
+  synthetic_pid?: boolean
+  data_origin?: string
+}
+
+export const fetchCaseRawEvents = (caseId: string) =>
+  get<{ ok: boolean; events: RawEvent[]; count: number; window?: { start?: string; end?: string }; note?: string | null }>(
+    `/cases/${caseId}/raw_events`)

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
-import { fetchCaseBehaviors, fetchCaseDiagnostics, fetchProcessTree } from "../api"
+import { fetchCaseBehaviors, fetchCaseDiagnostics, fetchCaseRawEvents, fetchProcessTree } from "../api"
 import ProcessTree from "../components/ProcessTree"
 import type { ApiTreeData } from "../components/ProcessTree"
 import CrossLayerTab from "./CrossLayerTab"
@@ -58,6 +58,15 @@ export default function Investigation() {
     staleTime: 60000,
   })
   const diag = diagQuery.data
+
+  const rawQuery = useQuery({
+    queryKey: ["raw_events", selectedCase?.case_id],
+    queryFn: () => fetchCaseRawEvents(selectedCase!.case_id),
+    enabled: !!selectedCase,
+    staleTime: 60000,
+  })
+  const rawEvents = rawQuery.data?.events ?? []
+  const shortName = (p?: string) => (p || "").split(/[\\/]/).pop() || "-"
 
   if (!selectedCase) {
     return (
@@ -279,7 +288,10 @@ export default function Investigation() {
       {/* Tab content */}
 
       {/* Tab 0: Process tree */}
-      {activeTab === 0 && <ProcessTree key={treeData ? "real" : "empty"} treeData={treeData} behaviors={behaviors} />}
+      {activeTab === 0 && (
+        <ProcessTree key={treeData ? "real" : "empty"} treeData={treeData} behaviors={behaviors}
+          note={behaviors.length === 0 ? diag?.notes[0] : undefined} />
+      )}
 
       {/* Tab 1: Cross-layer - was tab 4, now tab 1 */}
       {activeTab === 1 && (
@@ -287,6 +299,9 @@ export default function Investigation() {
           behaviorId={targetBehavior?.behavior_id || ""}
           behaviorTs={targetBehavior?.timestamp || ""}
           behavior={behaviorContext}
+          note={diag && diag.network.docs === 0
+            ? "No NDR telemetry was archived for this case, so network corroboration cannot be shown here. The written report in investigation-reports/ contains the network evidence."
+            : undefined}
         />
       )}
 
@@ -348,6 +363,12 @@ export default function Investigation() {
               <span style={{ color: "var(--t4)" }}>|</span>
               <span>{Object.keys(grouped).length} unique profiles</span>
             </div>
+
+            {behaviors.length === 0 && (
+              <div style={{ fontSize: 12, color: "var(--amb)", lineHeight: 1.6, marginBottom: 10 }}>
+                {timelineEmptyNote || "No behaviour records are attached to this case."}
+              </div>
+            )}
 
             {Object.entries(grouped).map(([desc, hits]) => {
               const first = hits[0]
@@ -448,26 +469,47 @@ export default function Investigation() {
         )
       })()}
 
-      {/* Tab 4: Raw events - was tab 3, now tab 4 */}
+      {/* Tab 4: Raw telemetry documents */}
       {activeTab === 4 && (
         <div style={{ flex: 1, padding: "16px 20px", overflow: "auto" }}>
-          <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "normal", textTransform: "none", marginBottom: 12 }}>
-            raw events
+          <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", marginBottom: 10 }}>
+            raw telemetry | {rawEvents.length} document(s) in this case window
           </div>
-          {behaviors.slice(0, 20).map(b => (
-            <div key={b.behavior_id} style={{
-              marginBottom: 8, padding: "8px 10px", background: "var(--bg2)",
-              borderRadius: 3, border: "1px solid var(--ln)", fontFamily: "var(--mono)", fontSize: 11,
-            }}>
-              <div style={{ color: "var(--teal)", marginBottom: 4 }}>{b.behavior_id}</div>
-              <div style={{ color: "var(--t2)", wordBreak: "break-all" }}>
-                {b.command_line || b.description || "no command line"}
-              </div>
-              <div style={{ color: "var(--t3)", marginTop: 3 }}>
-                host: {b.host} | pid: {b.pid || "?"} | user: {b.user || "?"}
-              </div>
+          {rawEvents.length === 0 ? (
+            <div style={{ fontSize: 12, color: "var(--t3)", lineHeight: 1.7, maxWidth: 660 }}>
+              {diag?.raw_telemetry.docs
+                ? "No raw documents matched this case window."
+                : "No raw telemetry was archived for this case. What exists is the behaviour records, the timeline and the written report in investigation-reports/."}
             </div>
-          ))}
+          ) : (
+            <>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, fontFamily: "var(--mono)" }}>
+                <thead>
+                  <tr style={{ background: "var(--bg3)", color: "var(--t3)", textAlign: "left" }}>
+                    {["time", "code", "image", "command line", "parent", "target"].map(h => (
+                      <th key={h} style={{ padding: "6px 8px", borderBottom: "1px solid var(--ln2)", fontWeight: 600 }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rawEvents.map(e => (
+                    <tr key={e.id} style={{ borderBottom: "1px solid var(--ln)" }}>
+                      <td style={{ padding: "6px 8px", whiteSpace: "nowrap" }}>{String(e.timestamp || "").slice(11, 19)}</td>
+                      <td style={{ padding: "6px 8px" }}>{e.event_code}</td>
+                      <td style={{ padding: "6px 8px" }} title={e.image}>{shortName(e.image)}</td>
+                      <td style={{ padding: "6px 8px", maxWidth: 380, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.command_line}>{e.command_line || "-"}</td>
+                      <td style={{ padding: "6px 8px" }} title={e.parent_image}>{shortName(e.parent_image)}</td>
+                      <td style={{ padding: "6px 8px", maxWidth: 240, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={e.target}>{e.target || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ marginTop: 8, fontSize: 11, color: "var(--t4)", lineHeight: 1.6 }}>
+                Archived evidence. Timestamps come from the investigation report timelines.
+                {rawEvents.some(e => e.synthetic_pid) ? " Process ids are synthesised for archived evidence and flagged in the documents." : ""}
+              </div>
+            </>
+          )}
         </div>
       )}
 

@@ -163,7 +163,7 @@ const LEGEND_ITEMS = [
   { color: "#9aa1ab", label: "Other process" },
 ]
 
-export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: ApiTreeData; behaviors?: Behavior[] }) {
+export default function ProcessTree({ treeData, behaviors = [], note }: { treeData?: ApiTreeData; behaviors?: Behavior[]; note?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef({
@@ -426,10 +426,9 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
         color: "var(--t3)", fontFamily: "var(--mono)", gap: 6,
         background: "var(--bg0)",
       }}>
-        <div style={{ fontSize: 11 }}>No process lineage available for this behavior.</div>
-        <div style={{ fontSize: 9, color: "var(--t3)", maxWidth: 300, textAlign: "center" }}>
-          The June-10 cases are archived replays: their raw Sysmon events were not archived, so no tree can be rebuilt for them.
-          The live cases (win-soc-01 and the Ubuntu VM) have the full father-son tree.
+        <div style={{ fontSize: 12 }}>No process tree for this behavior.</div>
+        <div style={{ fontSize: 11, color: "var(--t3)", maxWidth: 340, textAlign: "center", lineHeight: 1.6 }}>
+          {note || "The raw events needed to rebuild the tree are not available for this case."}
         </div>
       </div>
     )
