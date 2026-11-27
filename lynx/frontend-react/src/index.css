@@ -1,36 +1,36 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg0: #0a0f16;
-  --bg1: #0e141c;
-  --bg2: #111924;
-  --bg3: #151e2b;
-  --bg4: #1a2534;
-  --bg5: #22303f;
-  --ln:  rgba(94, 203, 207, 0.07);
-  --ln2: rgba(94, 203, 207, 0.12);
-  --ln3: rgba(94, 203, 207, 0.20);
-  --t1: #e8eef4;
-  --t2: #94a7b8;
-  --t3: #526476;
-  --t4: #2c3846;
-  --red:   #e56a5f;
-  --red2:  rgba(229,106,95,0.08);
-  --red3:  rgba(229,106,95,0.24);
-  --amb:   #5ecbcf;
-  --amb2:  rgba(94,203,207,0.09);
-  --amb3:  rgba(94,203,207,0.26);
-  --teal:  #58c7a2;
-  --teal2: rgba(88,199,162,0.08);
-  --teal3: rgba(88,199,162,0.20);
-  --blue:  #6c9bd8;
-  --blue2: rgba(108,155,216,0.09);
-  --blue3: rgba(108,155,216,0.24);
-  --pur:   #9d8fe0;
-  --pur2:  rgba(157,143,224,0.09);
-  --pur3:  rgba(157,143,224,0.22);
-  --grn:   #63b57e;
-  --mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --bg0: #f4f5f7;
+  --bg1: #ffffff;
+  --bg2: #ffffff;
+  --bg3: #f7f8fa;
+  --bg4: #eef0f3;
+  --bg5: #dfe3e8;
+  --ln:  #e6e8ec;
+  --ln2: #dfe3e8;
+  --ln3: #d3d8df;
+  --t1: #1f2329;
+  --t2: #4a5260;
+  --t3: #6b7280;
+  --t4: #9aa1ab;
+  --red:   #b42318;
+  --red2:  rgba(180,35,24,0.07);
+  --red3:  rgba(180,35,24,0.22);
+  --amb:   #1a56db;
+  --amb2:  rgba(26,86,219,0.07);
+  --amb3:  rgba(26,86,219,0.22);
+  --teal:  #0f7b6c;
+  --teal2: rgba(15,123,108,0.07);
+  --teal3: rgba(15,123,108,0.20);
+  --blue:  #1a56db;
+  --blue2: rgba(26,86,219,0.07);
+  --blue3: rgba(26,86,219,0.20);
+  --pur:   #5b4bb7;
+  --pur2:  rgba(91,75,183,0.07);
+  --pur3:  rgba(91,75,183,0.20);
+  --grn:   #177245;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 }
 
 html, body, #root {
@@ -39,13 +39,13 @@ html, body, #root {
   overflow: hidden;
   background: var(--bg0);
   color: var(--t1);
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 13px;
 }
 
-/* Scrollbars, selection, focus -- quiet amber accents */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--bg5); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--amb3); }
-::selection { background: var(--amb3); color: var(--t1); }
-:focus-visible { outline: 1px solid var(--amb3); outline-offset: 1px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--bg3); }
+::-webkit-scrollbar-thumb { background: #c7ccd4; border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: #b3b9c2; }
+::selection { background: #cfe0ff; color: var(--t1); }
+:focus-visible { outline: 2px solid var(--amb3); outline-offset: 1px; }

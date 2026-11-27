@@ -1,11 +1,10 @@
 // CoverageMap.tsx
 // Shows detection coverage across three layers:
-//   1. Elastic/Sysmon rules  — upstream detection engine (100 rules)
-//   2. Lynx behavioral signals — enrichment profiles (this codebase)
-//   3. Cross-layer corroboration — EDR + NDR confirmed (Phase B, planned)
+//   1. Elastic/Sysmon rules  - upstream detection engine (100 rules)
+//   2. Lynx behavioral signals - enrichment profiles (this codebase)
+//   3. Cross-layer corroboration - EDR + NDR in the same window (not built yet)
 //
-// Lynx does NOT claim the Elastic rules as its own detections.
-// The distinction is intentional and architecturally honest.
+// Elastic rules and Lynx profiles are separate.
 
 // ─── Lynx behavioral signal profiles (mirrors behavior_detector.py) ──────────
 // Each entry: [technique_id, tactic, description, confidence, behavior_class]
@@ -72,7 +71,7 @@ const LYNX_PROFILES: Array<{
   { id: "event_log_cleared",         technique: "T1070.001", tactic: "IMPACT",             description: "Event Log Cleared via Wevtutil",      confidence: "high",   behavior_class: "impact" },
 ]
 
-// ─── Elastic/Sysmon rules — upstream detection engine ─────────────────────────
+// ─── Elastic/Sysmon rules - upstream detection engine ─────────────────────────
 // ─── Lynx Linux behavioral signal profiles (mirrors linux_profiles.py) ─────
 const LINUX_PROFILES: Array<{
   id: string; technique: string; tactic: string; description: string;
@@ -217,7 +216,7 @@ const TACTIC_COLOR: Record<string, string> = {
 const CONFIDENCE_COLOR: Record<string, string> = {
   high:   "rgba(229,83,75,0.85)",
   medium: "rgba(240,140,50,0.85)",
-  low:    "rgba(255,255,255,0.25)",
+  low:    "var(--t4)",
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -262,24 +261,24 @@ export default function CoverageMap() {
 
       {/* Header */}
       <div>
-        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--t1)", letterSpacing: "0.04em", marginBottom: 4 }}>
-          COVERAGE MAP
+        <div style={{ fontSize: 13, fontWeight: 600, color: "var(--t1)", letterSpacing: "normal", marginBottom: 4 }}>
+          Coverage map
         </div>
         <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)" }}>
           Detection coverage across Elastic/Sysmon upstream rules and Lynx behavioral signal profiles.
-          Lynx enriches and correlates — it does not replace the underlying detection engine.
+          Lynx enriches and correlates - it does not replace the underlying detection engine.
         </div>
       </div>
 
       {/* Summary stats */}
       <div style={{ display: "flex", gap: 10 }}>
         {[
-          { label: "Elastic Rules",          value: elasticCount,   sub: "Sysmon · Suricata",           color: "var(--teal)" },
-          { label: "Lynx Signal Profiles",  value: lynxCount,     sub: "44 Windows (EID 1/10/11/13) · 46 Linux (names/args)",       color: "var(--amb)"  },
+          { label: "Elastic Rules",          value: elasticCount,   sub: "Sysmon | Suricata",           color: "var(--teal)" },
+          { label: "Lynx Signal Profiles",  value: lynxCount,     sub: "44 Windows (EID 1/10/11/13) | 46 Linux (names/args)",       color: "var(--amb)"  },
           { label: "ATT&CK Techniques",      value: techniqueCount, sub: "unique IDs, Lynx layer",     color: "var(--t2)"   },
           { label: "High Confidence",        value: highCount,      sub: "precise signal profiles",     color: "rgba(229,83,75,0.9)" },
           { label: "Medium Confidence",      value: mediumCount,    sub: "context-dependent signals",   color: "rgba(240,140,50,0.9)" },
-          { label: "Low Confidence (Recon)", value: lowCount,       sub: "weak signal, analyst review", color: "rgba(255,255,255,0.3)" },
+          { label: "Low Confidence (Recon)", value: lowCount,       sub: "weak signal, analyst review", color: "var(--t3)" },
         ].map(({ label, value, sub, color }) => (
           <div key={label} style={{
             flex: 1, background: "var(--bg1)", border: "1px solid var(--ln2)",
@@ -287,7 +286,7 @@ export default function CoverageMap() {
           }}>
             <div style={{ fontSize: 22, fontWeight: 700, color, fontFamily: "var(--mono)", lineHeight: 1 }}>{value}</div>
             <div style={{ fontSize: 10, color: "var(--t2)", marginTop: 4 }}>{label}</div>
-            <div style={{ fontSize: 9, color: "var(--t4)", fontFamily: "var(--mono)", marginTop: 2 }}>{sub}</div>
+            <div style={{ fontSize: 11, color: "var(--t4)", fontFamily: "var(--mono)", marginTop: 2 }}>{sub}</div>
           </div>
         ))}
       </div>
@@ -298,9 +297,9 @@ export default function CoverageMap() {
         padding: "12px 16px", display: "flex", gap: 0,
       }}>
         {[
-          { layer: "Layer 1", title: "Elastic Detection Engine", desc: "Sysmon and Suricata rules. Source of truth for raw detections. Lynx does not own these.", color: "var(--teal)", icon: "◈" },
-          { layer: "Layer 2", title: "Lynx Behavioral Signals", desc: `${lynxCount} profiles — 44 Windows (EID 1/10/11/13) + 46 Linux (names/args). Command-line context enrichment. Confidence-weighted. Max 3 per event.`, color: "var(--amb)", icon: "◉" },
-          { layer: "Layer 3", title: "Cross-Layer Corroboration", desc: "EDR + NDR signal in same ±15min window. Sysmon behavior + Suricata alert = corroborated case. Phase B.", color: "rgba(123,109,212,0.9)", icon: "◎" },
+          { layer: "Layer 1", title: "Elastic Detection Engine", desc: "Sysmon and Suricata rules. Source of truth for raw detections. Lynx does not own these.", color: "var(--teal)", icon: "" },
+          { layer: "Layer 2", title: "Lynx Behavioral Signals", desc: `${lynxCount} profiles - 44 Windows (EID 1/10/11/13) + 46 Linux (names/args). Command-line context enrichment. Confidence-weighted. Max 3 per event.`, color: "var(--amb)", icon: "" },
+          { layer: "Layer 3", title: "Cross-Layer Corroboration", desc: "EDR and NDR activity in the same 15 minute window. A Sysmon behaviour plus a Suricata alert gives a corroborated case.", color: "rgba(123,109,212,0.9)", icon: "" },
         ].map(({ layer, title, desc, color, icon }, i) => (
           <div key={layer} style={{
             flex: 1, padding: "0 16px",
@@ -308,7 +307,7 @@ export default function CoverageMap() {
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6 }}>
               <span style={{ color, fontSize: 14 }}>{icon}</span>
-              <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t4)", textTransform: "uppercase", letterSpacing: "0.1em" }}>{layer}</span>
+              <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t4)", textTransform: "none", letterSpacing: "normal" }}>{layer}</span>
             </div>
             <div style={{ fontSize: 11, fontWeight: 600, color: "var(--t1)", marginBottom: 4 }}>{title}</div>
             <div style={{ fontSize: 10, color: "var(--t3)", lineHeight: 1.5 }}>{desc}</div>
@@ -316,9 +315,9 @@ export default function CoverageMap() {
         ))}
       </div>
 
-      {/* Tactic grid — Lynx profiles grouped by tactic */}
+      {/* Tactic grid - Lynx profiles grouped by tactic */}
       <div>
-        <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+        <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 10, textTransform: "none", letterSpacing: "normal" }}>
           Lynx Behavioral Signals by Tactic
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -331,7 +330,7 @@ export default function CoverageMap() {
                 border: "1px solid var(--ln2)", borderRadius: 4,
                 padding: "10px 14px",
               }}>
-                <div style={{ fontSize: 10, fontWeight: 600, color: "var(--t2)", marginBottom: 8, fontFamily: "var(--mono)", letterSpacing: "0.06em" }}>
+                <div style={{ fontSize: 10, fontWeight: 600, color: "var(--t2)", marginBottom: 8, fontFamily: "var(--mono)", letterSpacing: "normal" }}>
                   {TACTIC_LABEL[tactic] || tactic}
                   <span style={{ color: "var(--t4)", fontWeight: 400, marginLeft: 8 }}>
                     {profiles.length} signal{profiles.length !== 1 ? "s" : ""}
@@ -349,7 +348,7 @@ export default function CoverageMap() {
                       }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                           <span style={{
-                            fontSize: 9, fontFamily: "var(--mono)", fontWeight: 700,
+                            fontSize: 11, fontFamily: "var(--mono)", fontWeight: 700,
                             color: "var(--teal)",
                           }}>{p.technique}</span>
                           {/* Confidence dot */}
@@ -363,14 +362,14 @@ export default function CoverageMap() {
                           {/* Elastic coverage indicator */}
                           {elasticCovers && (
                             <span style={{
-                              fontSize: 8, fontFamily: "var(--mono)", color: "var(--teal)",
+                              fontSize: 10, fontFamily: "var(--mono)", color: "var(--teal)",
                               background: "rgba(70,190,180,0.08)", border: "1px solid rgba(70,190,180,0.2)",
                               borderRadius: 2, padding: "0 3px",
                             }}>ES</span>
                           )}
                         </div>
-                        <div style={{ fontSize: 9, color: "var(--t2)", lineHeight: 1.3 }}>{p.description}</div>
-                        <div style={{ fontSize: 8, color: "var(--t4)", fontFamily: "var(--mono)" }}>{p.behavior_class}</div>
+                        <div style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.3 }}>{p.description}</div>
+                        <div style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)" }}>{p.behavior_class}</div>
                       </div>
                     )
                   })}
@@ -381,9 +380,9 @@ export default function CoverageMap() {
         </div>
       </div>
 
-      {/* Tactic grid — Linux profiles grouped by tactic */}
+      {/* Tactic grid - Linux profiles grouped by tactic */}
       <div>
-        <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+        <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 10, textTransform: "none", letterSpacing: "normal" }}>
           Lynx Linux Behavioral Signals by Tactic (names / args matching)
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -396,7 +395,7 @@ export default function CoverageMap() {
                 border: "1px solid var(--ln2)", borderRadius: 4,
                 padding: "10px 14px",
               }}>
-                <div style={{ fontSize: 10, fontWeight: 600, color: "var(--t2)", marginBottom: 8, fontFamily: "var(--mono)", letterSpacing: "0.06em" }}>
+                <div style={{ fontSize: 10, fontWeight: 600, color: "var(--t2)", marginBottom: 8, fontFamily: "var(--mono)", letterSpacing: "normal" }}>
                   {TACTIC_LABEL[tactic] || tactic}
                   <span style={{ color: "var(--t4)", fontWeight: 400, marginLeft: 8 }}>
                     {profiles.length} signal{profiles.length !== 1 ? "s" : ""}
@@ -414,7 +413,7 @@ export default function CoverageMap() {
                       }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
                           <span style={{
-                            fontSize: 9, fontFamily: "var(--mono)", fontWeight: 700,
+                            fontSize: 11, fontFamily: "var(--mono)", fontWeight: 700,
                             color: "var(--teal)",
                           }}>{p.technique}</span>
                           <span
@@ -426,14 +425,14 @@ export default function CoverageMap() {
                             }} />
                           {elasticCovers && (
                             <span style={{
-                              fontSize: 8, fontFamily: "var(--mono)", color: "var(--teal)",
+                              fontSize: 10, fontFamily: "var(--mono)", color: "var(--teal)",
                               background: "rgba(70,190,180,0.08)", border: "1px solid rgba(70,190,180,0.2)",
                               borderRadius: 2, padding: "0 3px",
                             }}>ES</span>
                           )}
                         </div>
-                        <div style={{ fontSize: 9, color: "var(--t2)", lineHeight: 1.3 }}>{p.description}</div>
-                        <div style={{ fontSize: 8, color: "var(--t4)", fontFamily: "var(--mono)" }}>{p.behavior_class}</div>
+                        <div style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.3 }}>{p.description}</div>
+                        <div style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)" }}>{p.behavior_class}</div>
                       </div>
                     )
                   })}
@@ -449,7 +448,7 @@ export default function CoverageMap() {
         background: "var(--bg1)", border: "1px solid var(--ln2)", borderRadius: 4,
         padding: "10px 16px", display: "flex", alignItems: "center", gap: 20,
       }}>
-        <span style={{ fontSize: 9, color: "var(--t4)", fontFamily: "var(--mono)", textTransform: "uppercase", letterSpacing: "0.08em" }}>Legend</span>
+        <span style={{ fontSize: 11, color: "var(--t4)", fontFamily: "var(--mono)", textTransform: "none", letterSpacing: "normal" }}>Legend</span>
         {[
           { label: "High confidence signal",   color: CONFIDENCE_COLOR.high },
           { label: "Medium confidence signal",  color: CONFIDENCE_COLOR.medium },
@@ -457,16 +456,16 @@ export default function CoverageMap() {
         ].map(({ label, color }) => (
           <div key={label} style={{ display: "flex", alignItems: "center", gap: 5 }}>
             <span style={{ width: 7, height: 7, borderRadius: "50%", background: color, flexShrink: 0, display: "inline-block" }} />
-            <span style={{ fontSize: 9, color: "var(--t3)", fontFamily: "var(--mono)" }}>{label}</span>
+            <span style={{ fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)" }}>{label}</span>
           </div>
         ))}
         <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
           <span style={{
-            fontSize: 8, fontFamily: "var(--mono)", color: "var(--teal)",
+            fontSize: 10, fontFamily: "var(--mono)", color: "var(--teal)",
             background: "rgba(70,190,180,0.08)", border: "1px solid rgba(70,190,180,0.2)",
             borderRadius: 2, padding: "0 3px",
           }}>ES</span>
-          <span style={{ fontSize: 9, color: "var(--t3)", fontFamily: "var(--mono)" }}>Elastic rule also covers this technique</span>
+          <span style={{ fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)" }}>Elastic rule also covers this technique</span>
         </div>
       </div>
 

@@ -14,7 +14,7 @@ import Operations from "./pages/Operations"
 import PhishingLab from "./pages/PhishingLab"
 import Tickets from "./pages/Tickets"
 
-// Inner component reads view from context — no prop drilling
+// Inner component reads view from context - no prop drilling
 function AppInner() {
   const { activeView, setActiveView } = useLynx()
   const [showRight, setShowRight] = useState(false)
@@ -33,7 +33,7 @@ function AppInner() {
         {activeView === "tickets"      && <Tickets />}
         {activeView === "investigation" && showRight && (
           <div style={{ width: 300, flexShrink: 0, display: "flex", flexDirection: "column", background: "var(--bg1)", borderLeft: "1px solid var(--ln2)" }}>
-            <div style={{ height: 26, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 8px", borderBottom: "1px solid var(--ln2)", fontSize: 9.5, fontFamily: "var(--mono)", color: "var(--t3)" }}>
+            <div style={{ height: 26, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 8px", borderBottom: "1px solid var(--ln2)", fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>
               <span>INTEL / ACTIONS</span>
               <span onClick={() => setShowRight(false)} style={{ cursor: "pointer", color: "var(--t2)" }}>close x</span>
             </div>

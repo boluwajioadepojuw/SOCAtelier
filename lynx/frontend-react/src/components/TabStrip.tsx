@@ -31,7 +31,7 @@ export default function TabStrip({ showRight, setShowRight }: { showRight: boole
             style={{
               background: "transparent", border: "none", cursor: "pointer",
               padding: "0 12px", fontSize: 10.5, fontFamily: "var(--mono)",
-              letterSpacing: "0.05em", color: active ? "var(--t1)" : "var(--t3)",
+              letterSpacing: "normal", color: active ? "var(--t1)" : "var(--t3)",
               borderBottom: active ? "2px solid var(--amb)" : "2px solid transparent",
               transition: "color 0.12s, border-color 0.12s",
             }}

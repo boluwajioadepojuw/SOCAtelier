@@ -27,11 +27,11 @@ const LEVELS: { value: string; label: string }[] = [
 ]
 
 const CLOSURE_OUTCOMES: { value: string; label: string }[] = [
-  { value: "FALSE_POSITIVE", label: "False positive — rule fired on legitimate activity" },
-  { value: "BENIGN_ACTIVITY", label: "Benign — real but authorized/expected activity" },
-  { value: "TRUE_POSITIVE", label: "True positive — confirmed malicious" },
-  { value: "DUPLICATE", label: "Duplicate — same root cause as another case" },
-  { value: "INSUFFICIENT_EVIDENCE", label: "Insufficient evidence — documented and closed" },
+  { value: "FALSE_POSITIVE", label: "False positive - rule fired on legitimate activity" },
+  { value: "BENIGN_ACTIVITY", label: "Benign - real but authorized/expected activity" },
+  { value: "TRUE_POSITIVE", label: "True positive - confirmed malicious" },
+  { value: "DUPLICATE", label: "Duplicate - same root cause as another case" },
+  { value: "INSUFFICIENT_EVIDENCE", label: "Insufficient evidence - documented and closed" },
 ]
 
 function errorMessage(e: unknown): string {
@@ -39,8 +39,8 @@ function errorMessage(e: unknown): string {
 }
 
 const label: React.CSSProperties = {
-  fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em",
-  color: "var(--t3)", textTransform: "uppercase", marginBottom: 4,
+  fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal",
+  color: "var(--t3)", textTransform: "none", marginBottom: 4,
 }
 
 const input: React.CSSProperties = {
@@ -51,8 +51,8 @@ const input: React.CSSProperties = {
 }
 
 const section: React.CSSProperties = {
-  fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em",
-  color: "var(--t3)", textTransform: "uppercase", margin: "10px 0 6px",
+  fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal",
+  color: "var(--t3)", textTransform: "none", margin: "10px 0 6px",
 }
 
 function lines(text: string): string[] {
@@ -112,7 +112,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
       }}
     >
       <span>{text}</span>
-      <span style={{ fontSize: 9, color: "var(--t4)" }}>{open === key ? "▲" : "▼"}</span>
+      <span style={{ fontSize: 11, color: "var(--t4)" }}>{open === key ? "▲" : "▼"}</span>
     </button>
   )
 
@@ -121,20 +121,20 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
       <div style={{ ...label, marginBottom: 6 }}>Case workflow</div>
       <div style={{
         padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, marginBottom: 8,
-        fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", lineHeight: 1.7,
+        fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", lineHeight: 1.7,
       }}>
         <div>status <strong style={{ color: "var(--t1)" }}>{status}</strong>
-          {selectedCase.assignee ? <> · owner <strong style={{ color: "var(--t1)" }}>{selectedCase.assignee}</strong></> : " · unassigned"}
+          {selectedCase.assignee ? <> | owner <strong style={{ color: "var(--t1)" }}>{selectedCase.assignee}</strong></> : " | unassigned"}
         </div>
         <div>
           asset <strong style={{ color: "var(--t1)" }}>{selectedCase.asset?.host || "unknown"}</strong>
           {selectedCase.asset_criticality ? <> ({selectedCase.asset_criticality})</> : null}
-          {typeof selectedCase.priority_score === "number" ? <> · priority {selectedCase.priority_score}</> : null}
+          {typeof selectedCase.priority_score === "number" ? <> | priority {selectedCase.priority_score}</> : null}
         </div>
         {selectedCase.priority
           ? <div>class <strong style={{ color: "var(--t1)" }}>{selectedCase.priority}</strong>
-              {selectedCase.ticket_category ? <> · {selectedCase.ticket_category.toLowerCase()}</> : null}
-              {selectedCase.priority_target_minutes ? <> · target {selectedCase.priority_target_minutes}m</> : null}
+              {selectedCase.ticket_category ? <> | {selectedCase.ticket_category.toLowerCase()}</> : null}
+              {selectedCase.priority_target_minutes ? <> | target {selectedCase.priority_target_minutes}m</> : null}
             </div>
           : <div>not classified yet</div>}
         {ticket ? <div>ticket <strong style={{ color: "var(--t1)" }}>#{String(ticket)}</strong></div> : <div>no ticket yet (manual)</div>}
@@ -167,7 +167,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
             style={{ padding: "5px 12px", border: "1px solid var(--amb)", color: "var(--amb)", background: "transparent", borderRadius: 3, fontSize: 10, cursor: "pointer" }}
           >Save note</button>
           {(selectedCase.triage_notes?.length ?? 0) > 0 && (
-            <div style={{ marginTop: 6, fontSize: 9, color: "var(--t3)", fontFamily: "var(--mono)" }}>
+            <div style={{ marginTop: 6, fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)" }}>
               {selectedCase.triage_notes!.length} note(s) on this case
             </div>
           )}
@@ -179,11 +179,11 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
         <div style={{ padding: "6px 8px", border: "1px solid var(--red3)", borderRadius: 3, marginBottom: 6 }}>
           <div style={label}>Summary (why tier 2)</div>
           <textarea value={summary} onChange={e => setSummary(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
-          <div style={label}>Findings — one per line</div>
+          <div style={label}>Findings - one per line</div>
           <textarea value={findings} onChange={e => setFindings(e.target.value)} rows={3} style={{ ...input, resize: "vertical" }} />
-          <div style={label}>Ruled out — one per line</div>
+          <div style={label}>Ruled out - one per line</div>
           <textarea value={ruledOut} onChange={e => setRuledOut(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
-          <div style={label}>Evidence — one reference per line</div>
+          <div style={label}>Evidence - one reference per line</div>
           <textarea value={evidence} onChange={e => setEvidence(e.target.value)} rows={2} style={{ ...input, resize: "vertical" }} />
           <button
             onClick={() => run(async () => {
@@ -240,7 +240,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
           borderRadius: 3, padding: "6px 8px", marginBottom: 6,
         }}>
           <div style={{ ...label, marginBottom: 4 }}>{procedure.title}</div>
-          <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)", lineHeight: 1.5 }}>
+          <pre style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: 11, fontFamily: "var(--mono)", color: "var(--t2)", lineHeight: 1.5 }}>
             {procedure.markdown}
           </pre>
         </div>
@@ -284,12 +284,12 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
         disabled={busy || !!ticket}
         style={{ ...input, marginBottom: 4, cursor: ticket ? "not-allowed" : "pointer", opacity: ticket ? 0.45 : 1, textAlign: "left" }}
       >{ticket ? `Ticket #${String(ticket)} exists` : "Open osTicket ticket"}</button>
-      <div style={{ fontSize: 8, color: "var(--t4)", fontFamily: "var(--mono)", lineHeight: 1.5 }}>
+      <div style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)", lineHeight: 1.5 }}>
         The analyst decides which case deserves a ticket. Bulk auto-export is opt-in (--auto) on purpose.
       </div>
 
       {message && (
-        <div style={{ marginTop: 8, padding: "4px 8px", borderRadius: 3, fontSize: 9, fontFamily: "var(--mono)", background: "var(--bg3)", color: message.startsWith("Error") ? "var(--red)" : "var(--teal)" }}>
+        <div style={{ marginTop: 8, padding: "4px 8px", borderRadius: 3, fontSize: 11, fontFamily: "var(--mono)", background: "var(--bg3)", color: message.startsWith("Error") ? "var(--red)" : "var(--teal)" }}>
           {message}
         </div>
       )}

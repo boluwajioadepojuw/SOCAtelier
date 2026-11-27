@@ -87,7 +87,6 @@ export interface DetectionReason {
 }
 
 // Action union extended to include closure states used in RightRail and ActionsLog.
-// Previously only ESCALATE | BLOCK_IP | NOTE — caused type errors on closure actions.
 export interface Action {
   action_id?: string
   behavior_id?: string
@@ -112,7 +111,7 @@ export interface HuntParam {
   default?: string | number | boolean
 }
 
-// Network context types — previously defined locally in CrossLayerTab.tsx only.
+// Network context types - previously defined locally in CrossLayerTab.tsx only.
 export interface NetworkContext {
   ok: boolean
   has_network_data: boolean

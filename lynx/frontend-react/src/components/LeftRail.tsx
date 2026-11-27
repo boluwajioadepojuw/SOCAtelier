@@ -41,7 +41,7 @@ export default function LeftRail() {
     }}>
       <div style={{ padding: "10px 12px 6px", display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 11, fontWeight: 600, color: "var(--t2)" }}>Case queue</span>
-        <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>{visibleCases.length} open</span>
+        <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>{visibleCases.length} open</span>
       </div>
 
       <div style={{ padding: "0 12px 8px", display: "flex", gap: 4, borderBottom: "1px solid var(--ln)" }}>
@@ -50,7 +50,7 @@ export default function LeftRail() {
           const isActive = filter === key
           return (
             <span key={f} onClick={() => setFilter(key)} style={{
-              fontSize: 9, fontFamily: "var(--mono)", padding: "3px 6px", borderRadius: 2, cursor: "pointer",
+              fontSize: 11, fontFamily: "var(--mono)", padding: "3px 6px", borderRadius: 2, cursor: "pointer",
               color: isActive ? (f === "HIGH" ? "var(--red)" : f === "MED" ? "var(--amb)" : "var(--t2)") : "var(--t3)",
               border: isActive ? (f === "HIGH" ? "1px solid var(--red3)" : f === "MED" ? "1px solid var(--amb3)" : "1px solid var(--ln3)") : "1px solid var(--ln2)",
               background: isActive ? (f === "HIGH" ? "var(--red2)" : f === "MED" ? "var(--amb2)" : "var(--bg3)") : "transparent",
@@ -70,7 +70,7 @@ export default function LeftRail() {
           // Date prefix on timestamp. created_at comes from the API.
           // Falls back gracefully if field is missing.
           const datePrefix = c.created_at
-            ? new Date(c.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " · "
+            ? new Date(c.created_at).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " | "
             : ""
 
           return (
@@ -88,7 +88,7 @@ export default function LeftRail() {
               onMouseLeave={(e) => { if (!sel) (e.currentTarget as HTMLElement).style.background = "transparent" }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 2 }}>
-                <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>{c.case_id}</span>
+                <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>{c.case_id}</span>
                 <span style={{ fontSize: 13, fontWeight: 700, fontFamily: "var(--mono)", color: col }}>
                   {(c.risk_score / 1000).toFixed(1)}k
                 </span>
@@ -96,17 +96,17 @@ export default function LeftRail() {
 
               {/* Date prefix added before time window */}
               <div style={{ fontSize: 11, color: "var(--t2)", marginBottom: 4, fontWeight: 500 }}>
-                {c.behavior_count} behaviors · {datePrefix}{c.grouped_by.time_window || "window"}
+                {c.behavior_count} behaviors | {datePrefix}{c.grouped_by.time_window || "window"}
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 5 }}>
                 <span style={{
-                  fontSize: 8, fontWeight: 700, letterSpacing: "0.05em", padding: "2px 5px", borderRadius: 2,
+                  fontSize: 10, fontWeight: 700, letterSpacing: "normal", padding: "2px 5px", borderRadius: 2,
                   color: isHigh ? "var(--red)" : "var(--amb)",
                   border: isHigh ? "1px solid var(--red3)" : "1px solid var(--amb3)",
                   background: isHigh ? "var(--red2)" : "var(--amb2)",
                 }}>{c.severity || c.highest_severity}</span>
-                <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: stateCol }}>
+                <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: stateCol }}>
                   {c.status.toUpperCase()}
                 </span>
               </div>
@@ -115,7 +115,7 @@ export default function LeftRail() {
               <div style={{ display: "flex", gap: 3, flexWrap: "wrap", marginTop: 2 }}>
                 {(c.tactics_seen || []).slice(0, 3).map((t: string) => (
                   <span key={t} style={{
-                    fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)",
+                    fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)",
                     padding: "1px 4px", border: "1px solid var(--ln2)", borderRadius: 2,
                   }}>
                     {t}

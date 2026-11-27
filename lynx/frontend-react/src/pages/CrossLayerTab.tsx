@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
-// fetchNetworkContext imported from api.ts — no longer duplicated here.
+// fetchNetworkContext imported from api.ts - no longer duplicated here.
 import { fetchNetworkContext } from "../api"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ function deltaSeconds(a: string, b: string): number {
   return (new Date(b).getTime() - new Date(a).getTime()) / 1000
 }
 
-// VICTIM_IP was hardcoded as "10.77.20.10" — wrong in any other environment.
+// VICTIM_IP was hardcoded as "10.77.20.10" - wrong in any other environment.
 // Direction is now derived dynamically: the victim is the src of outbound (GET) traffic.
 // unique_ips from the API already excludes the victim, so remote IPs are always correct.
 // For display purposes, use the src_ip of the first outbound event, or fall back to
@@ -119,9 +119,8 @@ function severityLabel(sev?: number): string {
 
 
 
-// ─── Pivot entity — clickable investigation affordance ────────────────────────
-// Not a hyperlink. An investigation primitive.
-// Clicking routes to Hunt Workbench with pre-filled context.
+// ─── Pivot entity - clickable investigation affordance ────────────────────────
+// Click a value to hunt it in the workbench.
 
 interface PivotEntityProps {
   value: string
@@ -170,7 +169,7 @@ function PivotEntity({ value, templateId, params, label, sourceCase, style }: Pi
       {value}
       {hovered && (
         <span style={{
-          fontSize: 7, marginLeft: 4, color: "var(--teal)",
+          fontSize: 10, marginLeft: 4, color: "var(--teal)",
           fontFamily: "var(--mono)", opacity: 0.8,
           verticalAlign: "middle",
         }}>⤷ hunt</span>
@@ -201,7 +200,7 @@ function buildChain(
 ): ChainNode[] {
   const nodes: ChainNode[] = []
 
-  // EDR node — the trigger
+  // EDR node - the trigger
   const imageName = behavior.image?.split("\\").pop() || "powershell.exe"
   nodes.push({
     id: "edr-behavior",
@@ -232,9 +231,9 @@ function buildChain(
 
     nodes.push({
       id: "ndr-retrieval",
-      phase: "PAYLOAD RETRIEVAL",
+      phase: "Payload retrieval",
       title: `GET ${urls[0] || "/payload"}`,
-      detail: `${httpEvents.length} successful request${httpEvents.length > 1 ? "s" : ""} · ${remoteIp}${remotePort ? ":" + remotePort : ""}`,
+      detail: `${httpEvents.length} successful request${httpEvents.length > 1 ? "s" : ""} | ${remoteIp}${remotePort ? ":" + remotePort : ""}`,
       subdetail: isPowerShell ? `via ${ua?.split("/")[0] || "PowerShell"}` : undefined,
       timestamp: firstTs,
       color: COLOR.ndr,
@@ -248,9 +247,9 @@ function buildChain(
   if (alerts.length > 0) {
     nodes.push({
       id: "ndr-alerts",
-      phase: "NETWORK ALERT",
+      phase: "Network alert",
       title: alerts[0].signature || "Suricata signature fired",
-      detail: `${alerts.length} alert${alerts.length > 1 ? "s" : ""} · sid:${alerts[0].signature_id}`,
+      detail: `${alerts.length} alert${alerts.length > 1 ? "s" : ""} | sid:${alerts[0].signature_id}`,
       timestamp: alerts[0].timestamp,
       color: COLOR.alert,
       source: "ndr",
@@ -282,7 +281,7 @@ function buildAssessment(
   const remotePort = outbound?.dest_port
   const suspiciousPort = remotePort === 8080 || remotePort === 4444 || remotePort === 1337
 
-  // Finding — factual, what was observed
+  // Finding - factual, what was observed
   let finding: string
   if (isPowerShell && httpEvents.length > 1) {
     finding = `${httpEvents.length}× repeated PowerShell-originated HTTP retrievals confirmed.`
@@ -294,7 +293,7 @@ function buildAssessment(
     finding = "Network activity observed in ±15min window around endpoint behavior."
   }
 
-  // Implication — hedged, what it may mean
+  // Implication - hedged, what it may mean
   let implication: string
   if (isPowerShell && suspiciousPort) {
     implication = `Behavior may indicate staged payload delivery or C2 staging over non-standard port ${remotePort}.`
@@ -306,7 +305,7 @@ function buildAssessment(
     implication = "Network activity is consistent with endpoint-initiated retrieval. Additional context required."
   }
 
-  // Confidence — deterministic from evidence quality
+  // Confidence - deterministic from evidence quality
   const score = (alerts.length > 0 ? 2 : 0)
     + (httpEvents.length > 1 ? 2 : httpEvents.length > 0 ? 1 : 0)
     + (isPowerShell ? 1 : 0)
@@ -317,14 +316,14 @@ function buildAssessment(
   if (score >= 3) {
     confidence = "High"
     confidenceReason = alerts.length > 0
-      ? "EDR behavior, repeated NDR events, and Suricata alerts — three independent signals."
+      ? "EDR behavior, repeated NDR events, and Suricata alerts - three independent signals."
       : "EDR behavior corroborated by repeated NDR events from independent pipeline."
   } else if (score >= 2) {
     confidence = "Medium"
     confidenceReason = "EDR and NDR corroborate, but single retrieval or partial signal overlap."
   } else {
     confidence = "Low"
-    confidenceReason = "Weak corroboration — limited NDR evidence in window."
+    confidenceReason = "Weak corroboration - limited NDR evidence in window."
   }
 
   return { finding, implication, confidence, confidenceReason }
@@ -354,17 +353,17 @@ function CorroborationBanner({ data }: { data: NetworkContextResponse }) {
       <div>
         <div style={{
           fontSize: 15, fontWeight: 700, color: accentColor,
-          letterSpacing: "0.08em", textTransform: "uppercase",
+          letterSpacing: "normal", textTransform: "none",
           marginBottom: 7, lineHeight: 1,
         }}>
           Network Corroboration Confirmed
         </div>
         <div style={{ fontSize: 10, color: "var(--t2)", fontFamily: "var(--mono)", lineHeight: 1.8 }}>
           <span style={{ color: "var(--t1)", fontWeight: 600 }}>{data.summary.network_event_count}</span>
-          {" network events · "}
+          {" network events | "}
           <span style={{ color: hasAlerts ? COLOR.alert : "var(--t2)" }}>{data.summary.alert_count}</span>
           {victimIp && (
-            <>{" Suricata alerts · victim "}
+            <>{" Suricata alerts | victim "}
             <span style={{ color: "var(--t1)" }}>{victimIp}</span></>
           )}
           {!victimIp && <>{" Suricata alerts"}</>}
@@ -378,7 +377,7 @@ function CorroborationBanner({ data }: { data: NetworkContextResponse }) {
           />
         </div>
       </div>
-      <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", textAlign: "right", flexShrink: 0, paddingTop: 3 }}>
+      <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", textAlign: "right", flexShrink: 0, paddingTop: 3 }}>
         <div>±15 min window</div>
         <div style={{ marginTop: 2 }}>{fmtTs(data.window.start)} → {fmtTs(data.window.end)}</div>
       </div>
@@ -386,7 +385,7 @@ function CorroborationBanner({ data }: { data: NetworkContextResponse }) {
   )
 }
 
-// ─── Attack chain — primary investigation artifact ────────────────────────────
+// ─── Attack chain - primary investigation artifact ────────────────────────────
 
 function AttackChain({ nodes }: { nodes: ChainNode[] }) {
   return (
@@ -397,8 +396,8 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
       background: "var(--bg0)",
     }}>
       <div style={{
-        fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)",
-        letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 14,
+        fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)",
+        letterSpacing: "normal", textTransform: "none", marginBottom: 14,
       }}>
         Attack Progression
       </div>
@@ -425,16 +424,16 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
               }}>
                 {/* Phase label */}
                 <div style={{
-                  fontSize: 7, fontFamily: "var(--mono)", color: node.color,
-                  letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 6,
+                  fontSize: 10, fontFamily: "var(--mono)", color: node.color,
+                  letterSpacing: "normal", textTransform: "none", marginBottom: 6,
                   display: "flex", alignItems: "center", gap: 6,
                 }}>
                   <span>{node.source === "edr" ? "EDR" : "NDR"}</span>
-                  <span style={{ color: "var(--t4)" }}>·</span>
+                  <span style={{ color: "var(--t4)" }}>|</span>
                   <span>{node.phase}</span>
                 </div>
 
-                {/* Title — dominant */}
+                {/* Title - dominant */}
                 <div style={{
                   fontSize: node.source === "edr" ? 11 : 13, fontWeight: 700, color: "var(--t1)",
                   marginBottom: 5, lineHeight: 1.2,
@@ -444,7 +443,7 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
 
                 {/* Detail */}
                 <div style={{
-                  fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)",
+                  fontSize: 11, fontFamily: "var(--mono)", color: "var(--t2)",
                   marginBottom: node.subdetail ? 3 : 0,
                   overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                 }}>
@@ -453,13 +452,13 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
                       value={node.detail}
                       templateId="HT-02"
                       params={{ hours: 24 }}
-                      label={`Encoded PowerShell — ${node.detail}`}
-                      style={{ fontSize: 9, color: "var(--t2)" }}
+                      label={`Encoded PowerShell - ${node.detail}`}
+                      style={{ fontSize: 11, color: "var(--t2)" }}
                     />
                   ) : node.detail}
                   {node.count && node.count > 1 && (
                     <span style={{
-                      marginLeft: 6, fontSize: 8,
+                      marginLeft: 6, fontSize: 10,
                       background: `${node.color}22`,
                       color: node.color,
                       border: `1px solid ${node.color}44`,
@@ -471,7 +470,7 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
                 {/* Subdetail */}
                 {node.subdetail && (
                   <div style={{
-                    fontSize: 8, fontFamily: "var(--mono)", color: COLOR.suspect,
+                    fontSize: 10, fontFamily: "var(--mono)", color: COLOR.suspect,
                     overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
                   }}>
                     {node.subdetail}
@@ -480,7 +479,7 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
 
                 {/* Timestamp */}
                 <div style={{
-                  fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)",
+                  fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)",
                   marginTop: 8,
                 }}>
                   {fmtTs(node.timestamp)}
@@ -524,7 +523,7 @@ function AttackChain({ nodes }: { nodes: ChainNode[] }) {
                       background: "var(--bg2)",
                       border: "1px solid var(--ln)",
                       borderRadius: 2, padding: "2px 5px",
-                      fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)",
+                      fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)",
                     }}>
                       {Math.abs(deltaS) < 60
                         ? `${Math.abs(deltaS).toFixed(0)}s`
@@ -558,15 +557,15 @@ function AnalystAssessment({ assessment }: { assessment: Assessment }) {
       flexShrink: 0,
     }}>
       <div style={{
-        fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)",
-        letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 12,
+        fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)",
+        letterSpacing: "normal", textTransform: "none", marginBottom: 12,
       }}>
         Analyst Assessment
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "80px 1fr", gap: "7px 12px", alignItems: "baseline" }}>
         {/* Finding */}
-        <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+        <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", letterSpacing: "normal", textTransform: "none" }}>
           Finding
         </div>
         <div style={{ fontSize: 11, color: "var(--t1)", fontWeight: 600, lineHeight: 1.4 }}>
@@ -574,7 +573,7 @@ function AnalystAssessment({ assessment }: { assessment: Assessment }) {
         </div>
 
         {/* Implication */}
-        <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+        <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", letterSpacing: "normal", textTransform: "none" }}>
           Implication
         </div>
         <div style={{ fontSize: 10, color: "var(--t2)", lineHeight: 1.5 }}>
@@ -582,14 +581,14 @@ function AnalystAssessment({ assessment }: { assessment: Assessment }) {
         </div>
 
         {/* Confidence */}
-        <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
+        <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", letterSpacing: "normal", textTransform: "none" }}>
           Confidence
         </div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
           <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: confColor, fontWeight: 700 }}>
             {assessment.confidence}
           </span>
-          <span style={{ fontSize: 9, color: "var(--t3)", lineHeight: 1.5 }}>
+          <span style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.5 }}>
             {assessment.confidenceReason}
           </span>
         </div>
@@ -642,9 +641,9 @@ function AggregatedEventGroup({
         {/* Title row */}
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 5 }}>
           <span style={{
-            fontSize: 7, fontFamily: "var(--mono)", padding: "1px 5px", borderRadius: 2,
+            fontSize: 10, fontFamily: "var(--mono)", padding: "1px 5px", borderRadius: 2,
             background: `${COLOR.ndr}18`, color: COLOR.ndr, border: `1px solid ${COLOR.ndr}33`,
-            textTransform: "uppercase", flexShrink: 0,
+            textTransform: "none", flexShrink: 0,
           }}>HTTP</span>
           <span style={{
             fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", fontWeight: 600,
@@ -661,19 +660,19 @@ function AggregatedEventGroup({
         </div>
 
         {/* Summary row */}
-        <div style={{ fontSize: 9, color: "var(--t2)", lineHeight: 1.7 }}>
+        <div style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.7 }}>
           <span style={{ color: "var(--t1)", fontWeight: 600 }}>{httpEvents.length}</span>
           {" successful request"}
           {httpEvents.length > 1 ? "s" : ""}
           {spanS > 0 && ` over ${spanS.toFixed(0)}s`}
-          {" · "}
+          {" | "}
           <span style={{ fontFamily: "var(--mono)" }}>{remoteIp}:{remotePort}</span>
         </div>
 
-        {/* UA row — flagged */}
+        {/* UA row - flagged */}
         {isPowerShell && ua && (
           <div style={{
-            marginTop: 5, fontSize: 8, fontFamily: "var(--mono)",
+            marginTop: 5, fontSize: 10, fontFamily: "var(--mono)",
             color: COLOR.suspect,
             padding: "2px 6px",
             background: `${COLOR.suspect}0d`,
@@ -686,14 +685,14 @@ function AggregatedEventGroup({
         )}
 
         {/* Expand toggle */}
-        <div style={{ marginTop: 6, fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)" }}>
+        <div style={{ marginTop: 6, fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)" }}>
           {/* Richness summary before toggle */}
         {!expanded && firstTs && lastTs && (
-          <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", marginTop: 4 }}>
+          <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", marginTop: 4 }}>
             {fmtTs(firstTs)} → {fmtTs(lastTs)}
           </div>
         )}
-        <div style={{ marginTop: 5, fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)" }}>
+        <div style={{ marginTop: 5, fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)" }}>
           {expanded ? "▴ collapse raw telemetry" : `▾ inspect ${events.length} raw events`}
         </div>
         </div>
@@ -714,14 +713,14 @@ function AggregatedEventGroup({
               display: "flex", alignItems: "center", gap: 10,
             }}>
               <span style={{
-                fontSize: 7, fontFamily: "var(--mono)", padding: "1px 4px", borderRadius: 2,
+                fontSize: 10, fontFamily: "var(--mono)", padding: "1px 4px", borderRadius: 2,
                 background: "var(--bg2)", color: "var(--t4)", border: "1px solid var(--ln)",
-                textTransform: "uppercase", flexShrink: 0,
+                textTransform: "none", flexShrink: 0,
               }}>{e.event_type}</span>
-              <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", flex: 1 }}>
+              <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", flex: 1 }}>
                 {e.src_ip}{e.src_port != null ? ":"+e.src_port : ""} → {e.dest_ip}{e.dest_port != null ? ":"+e.dest_port : ""}
               </span>
-              <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", flexShrink: 0 }}>
+              <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", flexShrink: 0 }}>
                 {fmtTsMs(e.timestamp)}
               </span>
             </div>
@@ -744,16 +743,16 @@ function AlertCard({ alert }: { alert: AlertEvent }) {
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3 }}>
         <span style={{
-          fontSize: 7, fontFamily: "var(--mono)", padding: "1px 5px", borderRadius: 2,
+          fontSize: 10, fontFamily: "var(--mono)", padding: "1px 5px", borderRadius: 2,
           background: `${col}18`, color: col, border: `1px solid ${col}33`,
-          textTransform: "uppercase", flexShrink: 0,
+          textTransform: "none", flexShrink: 0,
         }}>{severityLabel(alert.severity)}</span>
-        <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)" }}>sid:{alert.signature_id}</span>
-        <span style={{ fontSize: 9, color: "var(--t2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>sid:{alert.signature_id}</span>
+        <span style={{ fontSize: 11, color: "var(--t2)", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {alert.signature}
         </span>
       </div>
-      <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", display: "flex", gap: 6 }}>
+      <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", display: "flex", gap: 6 }}>
         <span>{alert.src_ip}{alert.src_port != null ? ":"+alert.src_port : ""} → {alert.dest_ip}{alert.dest_port != null ? ":"+alert.dest_port : ""}</span>
         <span style={{ marginLeft: "auto" }}>{fmtTsMs(alert.timestamp)}</span>
       </div>
@@ -769,9 +768,9 @@ function Section({ title, accent, children }: { title: string; accent?: string; 
   return (
     <div>
       <div style={{
-        fontSize: 8, fontFamily: "var(--mono)",
+        fontSize: 10, fontFamily: "var(--mono)",
         color: accent || "var(--t4)",
-        letterSpacing: "0.1em", textTransform: "uppercase",
+        letterSpacing: "normal", textTransform: "none",
         padding: "8px 14px 6px",
         borderBottom: `1px solid ${accent ? accent + "22" : "var(--ln)"}`,
         background: accent ? `${accent}06` : "transparent",
@@ -784,9 +783,9 @@ function Section({ title, accent, children }: { title: string; accent?: string; 
 function Row({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 5 }}>
-      <span style={{ fontSize: 9, color: "var(--t4)", flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: 11, color: "var(--t4)", flexShrink: 0 }}>{label}</span>
       <span style={{
-        fontSize: 9, fontFamily: "var(--mono)",
+        fontSize: 11, fontFamily: "var(--mono)",
         color: accent ? COLOR.teal : "var(--t2)",
         textAlign: "right", wordBreak: "break-all",
       }}>{value}</span>
@@ -809,10 +808,10 @@ function IntelPanel({ networkEvents, alerts, summary }: {
   const isPowerShell = uas.some(ua => ua?.toLowerCase().includes("powershell"))
   const statuses = [...new Set(networkEvents.map(e => e.status).filter(Boolean))]
 
-  // Analyst next steps — deterministic
+  // Analyst next steps - deterministic
   const pivots: string[] = []
   if (isPowerShell) pivots.push("Inspect powershell.exe parent in process tree")
-  pivots.push("Pivot on remote IP — check other hosts contacting same infra")
+  pivots.push("Pivot on remote IP - check other hosts contacting same infra")
   if (remotePort === 8080 || remotePort === 4444) pivots.push(`Check firewall for additional port ${remotePort} traffic`)
   if (alerts.length > 0) pivots.push("Review Suricata alert context in Kibana NDR dashboard")
   pivots.push("Check EID 11 file writes in raw events tab")
@@ -830,7 +829,7 @@ function IntelPanel({ networkEvents, alerts, summary }: {
           <div key={i} style={{ display: "flex", gap: 7, marginBottom: 9, alignItems: "flex-start" }}>
             <span style={{
               color: i === 0 ? "var(--teal)" : "var(--t4)",
-              fontSize: 9, flexShrink: 0, fontFamily: "var(--mono)",
+              fontSize: 11, flexShrink: 0, fontFamily: "var(--mono)",
               fontWeight: i === 0 ? 700 : 400,
             }}>{i + 1}.</span>
             <span style={{
@@ -850,22 +849,22 @@ function IntelPanel({ networkEvents, alerts, summary }: {
           <Section title="HTTP Indicators">
             {urls.slice(0, 3).map(url => (
               <div key={url} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 5 }}>
-                <span style={{ fontSize: 9, color: "var(--t4)", flexShrink: 0 }}>URI</span>
+                <span style={{ fontSize: 11, color: "var(--t4)", flexShrink: 0 }}>URI</span>
                 <PivotEntity
                   value={url!}
                   templateId="HT-03"
                   params={{ hours: 48, exclude_local: false }}
-                  label={`Outbound connections — ${url}`}
-                  style={{ fontSize: 9, color: "var(--t2)" }}
+                  label={`Outbound connections - ${url}`}
+                  style={{ fontSize: 11, color: "var(--t2)" }}
                 />
               </div>
             ))}
             {statuses.length > 0 && <Row label="Status" value={statuses.join(", ")} />}
             {uas.slice(0, 1).map((ua, i) => (
               <div key={i}>
-                <div style={{ fontSize: 8, color: "var(--t4)", marginBottom: 3 }}>User-Agent</div>
+                <div style={{ fontSize: 10, color: "var(--t4)", marginBottom: 3 }}>User-Agent</div>
                 <div style={{
-                  fontSize: 8, fontFamily: "var(--mono)",
+                  fontSize: 10, fontFamily: "var(--mono)",
                   color: isPowerShell ? COLOR.suspect : "var(--t2)",
                   wordBreak: "break-all", lineHeight: 1.5,
                   padding: isPowerShell ? "3px 6px" : undefined,
@@ -883,13 +882,13 @@ function IntelPanel({ networkEvents, alerts, summary }: {
       <Section title="Remote Infrastructure">
         {remoteIps.map(ip => (
           <div key={ip} style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 5 }}>
-            <span style={{ fontSize: 9, color: "var(--t4)", flexShrink: 0 }}>IP</span>
+            <span style={{ fontSize: 11, color: "var(--t4)", flexShrink: 0 }}>IP</span>
             <PivotEntity
               value={ip}
               templateId="HT-03"
               params={{ hours: 48, exclude_local: false }}
               label={`Outbound connections to ${ip}`}
-              style={{ fontSize: 9, color: "var(--teal)" }}
+              style={{ fontSize: 11, color: "var(--teal)" }}
             />
           </div>
         ))}
@@ -906,15 +905,15 @@ function IntelPanel({ networkEvents, alerts, summary }: {
               <div key={i} style={{ marginBottom: 10 }}>
                 <div style={{ display: "flex", gap: 5, alignItems: "center", marginBottom: 3 }}>
                   <div style={{
-                    fontSize: 7, padding: "1px 4px", borderRadius: 2,
+                    fontSize: 10, padding: "1px 4px", borderRadius: 2,
                     background: `${severityColor(a.severity)}18`,
                     color: severityColor(a.severity),
                     border: `1px solid ${severityColor(a.severity)}33`,
                     fontFamily: "var(--mono)",
                   }}>{severityLabel(a.severity)}</div>
-                  <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)" }}>sid:{a.signature_id}</span>
+                  <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)" }}>sid:{a.signature_id}</span>
                 </div>
-                <div style={{ fontSize: 8, color: "var(--t2)", lineHeight: 1.5 }}>{a.signature}</div>
+                <div style={{ fontSize: 10, color: "var(--t2)", lineHeight: 1.5 }}>{a.signature}</div>
               </div>
             ))}
           </Section>
@@ -936,45 +935,45 @@ function EmptyState({ window: win }: { window: { start: string; end: string } })
         borderLeft: "5px solid var(--t4)",
         flexShrink: 0,
       }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--t2)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 8 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "var(--t2)", letterSpacing: "normal", textTransform: "none", marginBottom: 8 }}>
           No Network Corroboration
         </div>
         <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>
-          Suricata queried · window {fmtTs(win.start)} → {fmtTs(win.end)} · 0 events matched
+          Suricata queried | window {fmtTs(win.start)} → {fmtTs(win.end)} | 0 events matched
         </div>
       </div>
 
       <div style={{ flex: 1, padding: "20px 24px", overflow: "auto" }}>
-        <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>
+        <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "normal", textTransform: "none", marginBottom: 12 }}>
           Investigation Notes
         </div>
         {[
-          { label: "Sources checked", value: "Suricata EVE · filebeat-* index" },
+          { label: "Sources checked", value: "Suricata EVE | filebeat-* index" },
           { label: "Query window",    value: `${fmtTs(win.start)} → ${fmtTs(win.end)}` },
           { label: "Filter",          value: "src_ip OR dest_ip = victim host" },
         ].map(({ label, value }) => (
           <div key={label} style={{ display: "flex", gap: 12, marginBottom: 7 }}>
-            <span style={{ fontSize: 9, color: "var(--t4)", flexShrink: 0, width: 110 }}>{label}</span>
-            <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)" }}>{value}</span>
+            <span style={{ fontSize: 11, color: "var(--t4)", flexShrink: 0, width: 110 }}>{label}</span>
+            <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t2)" }}>{value}</span>
           </div>
         ))}
 
-        <div style={{ marginTop: 18, marginBottom: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+        <div style={{ marginTop: 18, marginBottom: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "normal", textTransform: "none" }}>
           Possible Reasons
         </div>
         {[
-          "Behavior was purely local — no outbound network connection generated",
+          "Behavior was purely local - no outbound network connection generated",
           "Suricata sensor did not see traffic on this segment in this window",
           "Network activity occurred outside the ±15min correlation window",
           "Try selecting a later behavior that may be closer to network activity",
         ].map((r, i) => (
           <div key={i} style={{ display: "flex", gap: 7, marginBottom: 7 }}>
-            <span style={{ color: "var(--t4)", fontSize: 9, flexShrink: 0 }}>·</span>
-            <span style={{ fontSize: 9, color: "var(--t3)", lineHeight: 1.6 }}>{r}</span>
+            <span style={{ color: "var(--t4)", fontSize: 11, flexShrink: 0 }}>|</span>
+            <span style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.6 }}>{r}</span>
           </div>
         ))}
 
-        <div style={{ marginTop: 18, marginBottom: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+        <div style={{ marginTop: 18, marginBottom: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "normal", textTransform: "none" }}>
           Suggested Pivots
         </div>
         {[
@@ -983,8 +982,8 @@ function EmptyState({ window: win }: { window: { start: string; end: string } })
           "Open Kibana NDR dashboard and search manually around this timeframe",
         ].map((p, i) => (
           <div key={i} style={{ display: "flex", gap: 7, marginBottom: 7 }}>
-            <span style={{ color: COLOR.teal, fontSize: 9, flexShrink: 0 }}>›</span>
-            <span style={{ fontSize: 9, color: "var(--t3)", lineHeight: 1.6 }}>{p}</span>
+            <span style={{ color: COLOR.teal, fontSize: 11, flexShrink: 0 }}>›</span>
+            <span style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.6 }}>{p}</span>
           </div>
         ))}
       </div>
@@ -1050,10 +1049,10 @@ export default function CrossLayerTab({ behaviorId, behavior }: CrossLayerTabPro
       {/* 1. Dominant verdict banner */}
       <CorroborationBanner data={data} />
 
-      {/* 2. Attack progression — primary investigation artifact */}
+      {/* 2. Attack progression - primary investigation artifact */}
       {chain.length > 0 && <AttackChain nodes={chain} />}
 
-      {/* 3. Analyst assessment — structured inference */}
+      {/* 3. Analyst assessment - structured inference */}
       {assessment && <AnalystAssessment assessment={assessment} />}
 
       {/* 4. Evidence + intel */}
@@ -1064,9 +1063,9 @@ export default function CrossLayerTab({ behaviorId, behavior }: CrossLayerTabPro
           {data.alerts.length > 0 && (
             <>
               <div style={{
-                fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)",
-                letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6,
-              }}>suricata alerts · {data.alerts.length}</div>
+                fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)",
+                letterSpacing: "normal", textTransform: "none", marginBottom: 6,
+              }}>suricata alerts | {data.alerts.length}</div>
               {data.alerts.map((a, i) => <AlertCard key={i} alert={a} />)}
               <div style={{ height: 6 }} />
             </>
@@ -1075,8 +1074,8 @@ export default function CrossLayerTab({ behaviorId, behavior }: CrossLayerTabPro
           {data.network_events.length > 0 && (
             <>
               <div style={{
-                fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)",
-                letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 6,
+                fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)",
+                letterSpacing: "normal", textTransform: "none", marginBottom: 6,
               }}>network evidence</div>
               <AggregatedEventGroup
                 events={data.network_events}

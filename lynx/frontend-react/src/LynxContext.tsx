@@ -24,7 +24,7 @@ interface LynxState {
   // Navigation
   activeView: View
   setActiveView: (v: View) => void
-  // Hunt pivot — set from CrossLayerTab, consumed by HuntWorkbench
+  // Hunt pivot - set from CrossLayerTab, consumed by HuntWorkbench
   huntPivot: HuntPivot | null
   setHuntPivot: (p: HuntPivot | null) => void
 }

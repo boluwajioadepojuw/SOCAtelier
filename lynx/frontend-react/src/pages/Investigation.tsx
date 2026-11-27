@@ -79,8 +79,6 @@ export default function Investigation() {
   const archiveEmpty = selectedCase.behavior_count > 0 && behaviors.length === 0
 
   // Timeline dots positioned by actual timestamp delta, not array index.
-  // Previously: pct = (i / behaviors.length) * 92 + 3 — evenly spaced regardless of time.
-  // Now: pct derived from (ts - minTs) / timeRange — burst activity clusters correctly.
   const tlBehaviors = behaviors.slice(0, 16)
   const timelineEmptyNote = archiveEmpty
     ? "The sanitized export for this case kept the summary but no behavior records (see datasets/README.md). The full written investigation lives in investigation-reports/."
@@ -132,7 +130,7 @@ export default function Investigation() {
         display: "flex", alignItems: "center", gap: 14, flexShrink: 0,
       }}>
         <span style={{
-          fontSize: 9, fontWeight: 700, letterSpacing: "0.08em", padding: "4px 9px",
+          fontSize: 11, fontWeight: 700, letterSpacing: "normal", padding: "4px 9px",
           borderRadius: 3, background: "var(--red2)", color: "var(--red)",
           border: "1px solid var(--red3)", flexShrink: 0, whiteSpace: "nowrap",
         }}>
@@ -144,14 +142,14 @@ export default function Investigation() {
               {selectedCase.case_id}
             </span>
             <span style={{ fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)" }}>
-              {selectedCase.behavior_count} behaviors · {selectedCase.grouped_by.time_window || "window"}
+              {selectedCase.behavior_count} behaviors | {selectedCase.grouped_by.time_window || "window"}
             </span>
             {archiveEmpty && (
               <span title="The sanitized export kept the summary but no behavior records"
                 style={{
-                  padding: "1px 6px", borderRadius: 2, fontSize: 8, fontWeight: 700,
+                  padding: "1px 6px", borderRadius: 2, fontSize: 10, fontWeight: 700,
                   fontFamily: "var(--mono)", color: "var(--amb)",
-                  border: "1px dashed var(--amb3)", letterSpacing: "0.05em",
+                  border: "1px dashed var(--amb3)", letterSpacing: "normal",
                 }}>PARTIAL ARCHIVE</span>
             )}
           </div>
@@ -159,11 +157,11 @@ export default function Investigation() {
             <span style={{ fontSize: 10, color: "var(--t2)", fontFamily: "var(--mono)" }}>
               risk <span style={{ color: "var(--t1)", fontWeight: 600 }}>{selectedCase.risk_score.toLocaleString()}</span>
             </span>
-            <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+            <span style={{ color: "var(--t4)", fontSize: 10 }}>|</span>
             <span style={{ fontSize: 10, color: "var(--t2)", fontFamily: "var(--mono)" }}>
               {selectedCase.grouped_by.shared_host || "unknown host"}
             </span>
-            <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+            <span style={{ color: "var(--t4)", fontSize: 10 }}>|</span>
             {(() => {
               const r = selectedCase.risk_score || 0
               const action = r >= 15000
@@ -173,26 +171,26 @@ export default function Investigation() {
                 : { label: "RECOMMENDED: DOCUMENT AND CLOSE", col: "var(--teal)", bg: "rgba(32,180,150,0.08)", bd: "rgba(32,180,150,0.4)" }
               return (
                 <span style={{
-                  fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
+                  fontSize: 11, fontWeight: 700, fontFamily: "var(--mono)",
                   color: action.col, border: "1px solid " + action.bd,
                   borderRadius: 3, padding: "1px 7px", background: action.bg,
                 }}>{action.label}</span>
               )
             })()}
-            <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+            <span style={{ color: "var(--t4)", fontSize: 10 }}>|</span>
             {selectedCase.osticket_ticket_id != null && (
               <>
                 <a href={"http://localhost:8080/scp/tickets.php?a=search&query=" + selectedCase.osticket_ticket_id}
                    target="_blank" rel="noreferrer"
                    style={{
-                     fontSize: 9, fontWeight: 700, fontFamily: "var(--mono)",
+                     fontSize: 11, fontWeight: 700, fontFamily: "var(--mono)",
                      color: "var(--teal)", textDecoration: "none",
                      border: "1px solid var(--teal3, rgba(32,180,150,0.4))",
                      borderRadius: 3, padding: "1px 7px", background: "rgba(32,180,150,0.08)",
                    }}>
-                  osTicket #{selectedCase.osticket_ticket_id} ↗
+                  osTicket #{selectedCase.osticket_ticket_id} 
                 </a>
-                <span style={{ color: "var(--t4)", fontSize: 10 }}>·</span>
+                <span style={{ color: "var(--t4)", fontSize: 10 }}>|</span>
               </>
             )}
             <span style={{ display: "flex", gap: 4 }}>
@@ -201,9 +199,9 @@ export default function Investigation() {
                 const col = TACTIC_COLOR[key] || "var(--t3)"
                 return (
                   <span key={t as string} style={{
-                    fontSize: 8, fontWeight: 600, padding: "2px 7px", borderRadius: 10,
+                    fontSize: 10, fontWeight: 600, padding: "2px 7px", borderRadius: 10,
                     border: `1px solid ${col}55`, background: `${col}12`, color: col,
-                    letterSpacing: "0.05em",
+                    letterSpacing: "normal",
                   }}>{t as string}</span>
                 )
               })}
@@ -218,12 +216,12 @@ export default function Investigation() {
       {diag && (
         <div style={{
           padding: "6px 16px", flexShrink: 0, display: "flex", gap: 12, alignItems: "center",
-          flexWrap: "wrap", fontSize: 9, fontFamily: "var(--mono)",
+          flexWrap: "wrap", fontSize: 11, fontFamily: "var(--mono)",
           background: diag.raw_telemetry.docs > 0 ? "rgba(32,180,150,0.06)" : "rgba(251,191,36,0.07)",
           borderBottom: "1px solid var(--ln)",
         }}>
           <span style={{
-            fontWeight: 700, letterSpacing: "0.06em",
+            fontWeight: 700, letterSpacing: "normal",
             color: diag.raw_telemetry.docs > 0 ? "var(--teal)" : "var(--amb)",
           }}>
             {(diag.data_origin || "unknown").toUpperCase()} DATA
@@ -235,7 +233,7 @@ export default function Investigation() {
           <span style={{ color: "var(--t3)" }}>NDR {diag.network.docs}</span>
           {diag.notes.length > 0 && (
             <span style={{ color: "var(--t4)", flex: 1, minWidth: 220, textAlign: "right" }}
-              title={diag.notes.join(" · ")}>
+              title={diag.notes.join(" | ")}>
               {diag.notes[0]}
             </span>
           )}
@@ -261,13 +259,13 @@ export default function Investigation() {
                 color: activeTab === i ? "var(--amb)" : "var(--t3)",
                 borderLeft: `2px solid ${activeTab === i ? "var(--amb)" : "transparent"}`,
                 background: activeTab === i ? "var(--amb2)" : "transparent",
-                letterSpacing: "0.02em",
+                letterSpacing: "normal",
                 transition: "color 0.12s, background 0.12s",
               }}
               onMouseEnter={(e) => { if (activeTab !== i) (e.currentTarget as HTMLElement).style.color = "var(--t2)" }}
               onMouseLeave={(e) => { if (activeTab !== i) (e.currentTarget as HTMLElement).style.color = "var(--t3)" }}
             >
-              <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: activeTab === i ? "var(--amb)" : "var(--t4)" }}>
+              <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: activeTab === i ? "var(--amb)" : "var(--t4)" }}>
                 {String(i + 1).padStart(2, "0")}
               </span>
               {tab}
@@ -283,7 +281,7 @@ export default function Investigation() {
       {/* Tab 0: Process tree */}
       {activeTab === 0 && <ProcessTree key={treeData ? "real" : "empty"} treeData={treeData} behaviors={behaviors} />}
 
-      {/* Tab 1: Cross-layer — was tab 4, now tab 1 */}
+      {/* Tab 1: Cross-layer - was tab 4, now tab 1 */}
       {activeTab === 1 && (
         <CrossLayerTab
           behaviorId={targetBehavior?.behavior_id || ""}
@@ -292,11 +290,11 @@ export default function Investigation() {
         />
       )}
 
-      {/* Tab 2: Timeline — was tab 1, now tab 2 */}
+      {/* Tab 2: Timeline - was tab 1, now tab 2 */}
       {activeTab === 2 && (
         <div style={{ flex: 1, padding: "16px 20px", overflow: "auto" }}>
-          <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>
-            behavior timeline · {behaviors.length} events
+          <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "normal", textTransform: "none", marginBottom: 12 }}>
+            behavior timeline | {behaviors.length} events
           </div>
           {timelineEmptyNote && (
             <div style={{
@@ -313,10 +311,10 @@ export default function Investigation() {
                 display: "flex", alignItems: "baseline", gap: 10, marginBottom: 6,
                 padding: "5px 8px", borderRadius: 3, borderLeft: `2px solid ${col}44`,
               }}>
-                <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", flexShrink: 0 }}>
+                <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", flexShrink: 0 }}>
                   {new Date(b.timestamp).toISOString().slice(11, 19)}
                 </span>
-                <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 2, background: `${col}14`, color: col, flexShrink: 0 }}>
+                <span style={{ fontSize: 11, padding: "1px 5px", borderRadius: 2, background: `${col}14`, color: col, flexShrink: 0 }}>
                   {b.tactic || "UNKNOWN"}
                 </span>
                 <span style={{ fontSize: 10, color: "var(--t2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -328,7 +326,7 @@ export default function Investigation() {
         </div>
       )}
 
-      {/* Tab 3: Detection logic — was tab 2, now tab 3 */}
+      {/* Tab 3: Detection logic - was tab 2, now tab 3 */}
       {activeTab === 3 && (() => {
         // Group behaviors by description (same profile firing multiple times)
         const grouped = behaviors.reduce((acc: Record<string, Behavior[]>, b) => {
@@ -342,12 +340,12 @@ export default function Investigation() {
           <div style={{ flex: 1, padding: "16px 20px", overflow: "auto" }}>
             {/* Header */}
             <div style={{
-              fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)",
-              letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12,
+              fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)",
+              letterSpacing: "normal", textTransform: "none", marginBottom: 12,
               display: "flex", gap: 10, alignItems: "center",
             }}>
-              <span>detection logic · {behaviors.length} behaviors</span>
-              <span style={{ color: "var(--t4)" }}>·</span>
+              <span>detection logic | {behaviors.length} behaviors</span>
+              <span style={{ color: "var(--t4)" }}>|</span>
               <span>{Object.keys(grouped).length} unique profiles</span>
             </div>
 
@@ -377,31 +375,31 @@ export default function Investigation() {
                     {/* Hit count badge */}
                     {hits.length > 1 && (
                       <span style={{
-                        fontSize: 9, fontFamily: "var(--mono)", padding: "1px 5px",
+                        fontSize: 11, fontFamily: "var(--mono)", padding: "1px 5px",
                         borderRadius: 2, background: "var(--bg3)", color: "var(--t2)",
                         border: "1px solid var(--ln)", flexShrink: 0,
                       }}>×{hits.length}</span>
                     )}
                     {/* behavior_class */}
                     <span style={{
-                      fontSize: 9, padding: "1px 5px", borderRadius: 2,
+                      fontSize: 11, padding: "1px 5px", borderRadius: 2,
                       background: `${classColor}14`, color: classColor,
                       border: `1px solid ${classColor}44`, flexShrink: 0,
                     }}>{bclass}</span>
                     {/* confidence */}
                     <span style={{
-                      fontSize: 9, fontFamily: "var(--mono)", color: confColor, flexShrink: 0,
+                      fontSize: 11, fontFamily: "var(--mono)", color: confColor, flexShrink: 0,
                     }}>{conf}</span>
                     {/* technique */}
                     {technique && (
                       <span style={{
-                        fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", flexShrink: 0,
+                        fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", flexShrink: 0,
                       }}>{technique}</span>
                     )}
                     {/* process name */}
                     {first.process_name && first.process_name !== "unknown" && (
                       <span style={{
-                        fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)",
+                        fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)",
                         marginLeft: "auto", flexShrink: 0,
                       }}>{first.process_name}</span>
                     )}
@@ -417,10 +415,10 @@ export default function Investigation() {
                     <div style={{ marginTop: 7, paddingTop: 7, borderTop: "1px solid var(--ln)" }}>
                       {reasons.map((r: DetectionReason, i: number) => (
                         <div key={i} style={{
-                          fontSize: 9, color: "var(--t3)", display: "flex", gap: 6,
+                          fontSize: 11, color: "var(--t3)", display: "flex", gap: 6,
                           marginTop: i > 0 ? 3 : 0, fontFamily: "var(--mono)",
                         }}>
-                          <span style={{ color: "var(--teal)", flexShrink: 0 }}>{r.weight ? `+${r.weight}` : "·"}</span>
+                          <span style={{ color: "var(--teal)", flexShrink: 0 }}>{r.weight ? `+${r.weight}` : "|"}</span>
                           <span>{r.reason}</span>
                         </div>
                       ))}
@@ -435,7 +433,7 @@ export default function Investigation() {
                     }}>
                       {hits.map((h: Behavior, i: number) => (
                         <span key={i} style={{
-                          fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)",
+                          fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)",
                           padding: "1px 4px", background: "var(--bg1)", borderRadius: 2,
                         }}>
                           {new Date(h.timestamp).toISOString().slice(11, 19)}
@@ -450,40 +448,40 @@ export default function Investigation() {
         )
       })()}
 
-      {/* Tab 4: Raw events — was tab 3, now tab 4 */}
+      {/* Tab 4: Raw events - was tab 3, now tab 4 */}
       {activeTab === 4 && (
         <div style={{ flex: 1, padding: "16px 20px", overflow: "auto" }}>
-          <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 12 }}>
+          <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", letterSpacing: "normal", textTransform: "none", marginBottom: 12 }}>
             raw events
           </div>
           {behaviors.slice(0, 20).map(b => (
             <div key={b.behavior_id} style={{
               marginBottom: 8, padding: "8px 10px", background: "var(--bg2)",
-              borderRadius: 3, border: "1px solid var(--ln)", fontFamily: "var(--mono)", fontSize: 9,
+              borderRadius: 3, border: "1px solid var(--ln)", fontFamily: "var(--mono)", fontSize: 11,
             }}>
               <div style={{ color: "var(--teal)", marginBottom: 4 }}>{b.behavior_id}</div>
               <div style={{ color: "var(--t2)", wordBreak: "break-all" }}>
                 {b.command_line || b.description || "no command line"}
               </div>
               <div style={{ color: "var(--t3)", marginTop: 3 }}>
-                host: {b.host} · pid: {b.pid || "?"} · user: {b.user || "?"}
+                host: {b.host} | pid: {b.pid || "?"} | user: {b.user || "?"}
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {/* Timeline strip — only on process tree tab (tab 0) */}
+      {/* Timeline strip - only on process tree tab (tab 0) */}
       {activeTab === 0 && (
         <div style={{
           height: 72, background: "var(--bg1)", borderTop: "1px solid var(--ln)",
           flexShrink: 0, padding: "7px 14px 0",
         }}>
           <div style={{
-            fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)",
-            letterSpacing: "0.07em", textTransform: "uppercase", marginBottom: 5,
+            fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)",
+            letterSpacing: "normal", textTransform: "none", marginBottom: 5,
           }}>
-            behavior timeline · {selectedCase.behavior_count} events
+            behavior timeline | {selectedCase.behavior_count} events
           </div>
           <div style={{ position: "relative", height: 36 }}>
             <div style={{ position: "absolute", bottom: 12, left: 0, right: 0, height: 1, background: "var(--ln2)" }} />
@@ -494,11 +492,11 @@ export default function Investigation() {
                 <div
                   key={i}
                   style={{ position: "absolute", bottom: 13, left: `${e.pct}%`, transform: "translateX(-50%)", cursor: "pointer" }}
-                  title={`${e.type} · ${e.label}`}
+                  title={`${e.type} | ${e.label}`}
                 >
                   <div style={{ width: sz, height: sz, borderRadius: "50%", border: `1px solid ${col}`, background: `${col}22`, margin: "0 auto" }} />
                   <div style={{ width: 1, height: Math.max(4, e.count / 5), background: `${col}44`, margin: "1px auto" }} />
-                  <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", textAlign: "center", whiteSpace: "nowrap" }}>{e.label}</div>
+                  <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", textAlign: "center", whiteSpace: "nowrap" }}>{e.label}</div>
                 </div>
               )
             })}

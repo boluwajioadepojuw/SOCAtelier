@@ -42,7 +42,7 @@ export default function Tickets() {
     <div style={{ flex: 1, overflow: "auto", background: "var(--bg0)", padding: "14px 16px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 10 }}>
         <div>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--t1)", letterSpacing: "0.04em" }}>Ticket board</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--t1)", letterSpacing: "normal" }}>Ticket board</span>
           <span style={{ marginLeft: 10, fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>
             Lynx cases &harr; osTicket tickets
           </span>
@@ -57,19 +57,19 @@ export default function Tickets() {
         </a>
       </div>
 
-      <div style={{ fontSize: 9.5, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", margin: "12px 0 6px" }}>
+      <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", margin: "12px 0 6px" }}>
         {ticketed.length} linked &middot; {unticketed.length} without a ticket
       </div>
-      <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t4)", marginBottom: 8 }}>
+      <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t4)", marginBottom: 8 }}>
         Ticketing is manual: the analyst chooses which case deserves a ticket. Open one with the button in the row.
       </div>
       {msg && (
-        <div style={{ fontSize: 9.5, fontFamily: "var(--mono)", marginBottom: 8, color: msg.includes("ticket #") ? "var(--teal)" : "var(--red)" }}>{msg}</div>
+        <div style={{ fontSize: 11, fontFamily: "var(--mono)", marginBottom: 8, color: msg.includes("ticket #") ? "var(--teal)" : "var(--red)" }}>{msg}</div>
       )}
 
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11, fontFamily: "var(--mono)" }}>
         <thead>
-          <tr style={{ color: "var(--t3)", textAlign: "left", fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+          <tr style={{ color: "var(--t3)", textAlign: "left", fontSize: 11, letterSpacing: "normal", textTransform: "none" }}>
             <th style={th}>Case</th>
             <th style={th}>Severity</th>
             <th style={th}>Risk</th>
@@ -81,19 +81,19 @@ export default function Tickets() {
         </thead>
         <tbody>
           {cases.map((c: Case) => {
-            const sev = (c.highest_severity || c.severity || "—").toUpperCase()
+            const sev = (c.highest_severity || c.severity || "-").toUpperCase()
             return (
               <tr key={c.case_id} style={{ borderTop: "1px solid var(--ln2)" }}>
                 <td style={{ ...td, color: "var(--t1)" }}>{c.case_id}</td>
                 <td style={{ ...td, color: SEV_COLOR[sev] || "var(--t2)" }}>{sev}</td>
                 <td style={td}>{c.risk_score.toLocaleString()}</td>
-                <td style={{ ...td, color: "var(--t2)" }}>{c.grouped_by?.shared_host || "—"}</td>
+                <td style={{ ...td, color: "var(--t2)" }}>{c.grouped_by?.shared_host || "-"}</td>
                 <td style={td}>{c.behavior_count}</td>
                 <td style={{ ...td }}>
                   {c.osticket_ticket_id != null ? (
                     c.ticket_system === "lynx-local" ? (
                       <span style={{ color: "var(--amb)" }}>
-                        {String(c.osticket_ticket_id)} <span style={{ fontSize: 8, color: "var(--t3)" }}>local</span>
+                        {String(c.osticket_ticket_id)} <span style={{ fontSize: 10, color: "var(--t3)" }}>local</span>
                       </span>
                     ) : (
                       <a
@@ -109,7 +109,7 @@ export default function Tickets() {
                     <button
                       onClick={() => openTicket(c.case_id)}
                       disabled={busy === c.case_id}
-                      style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", background: "transparent", border: "1px solid var(--teal3)", borderRadius: 3, padding: "2px 8px", cursor: busy === c.case_id ? "not-allowed" : "pointer", opacity: busy === c.case_id ? 0.5 : 1 }}
+                      style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--teal)", background: "transparent", border: "1px solid var(--teal3)", borderRadius: 3, padding: "2px 8px", cursor: busy === c.case_id ? "not-allowed" : "pointer", opacity: busy === c.case_id ? 0.5 : 1 }}
                     >{busy === c.case_id ? "opening..." : "open ticket"}</button>
                   )}
                 </td>
@@ -118,7 +118,7 @@ export default function Tickets() {
                     style={{
                       color: c.osticket_ticket_id != null ? "var(--teal)" : "var(--t3)",
                       border: `1px solid ${c.osticket_ticket_id != null ? "var(--teal3)" : "var(--ln3)"}`,
-                      padding: "1px 6px", borderRadius: 3, fontSize: 9,
+                      padding: "1px 6px", borderRadius: 3, fontSize: 11,
                     }}
                   >
                     {c.osticket_ticket_id != null ? "linked" : "unlinked"}

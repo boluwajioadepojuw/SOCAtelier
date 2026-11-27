@@ -49,10 +49,10 @@ const NODE_W = 148
 const NODE_H = 32
 
 const TIER_COLOR = {
-  root: { fill: "rgba(28,34,48,0.95)", stroke: "rgba(255,255,255,0.16)", text: "rgba(255,255,255,0.92)" },
-  red:  { fill: "rgba(229,83,75,0.28)", stroke: "#e5534b", text: "#ff8f88" },
-  blue: { fill: "rgba(74,143,196,0.09)", stroke: "rgba(74,143,196,0.32)", text: "#4a8fc4" },
-  disc: { fill: "rgba(123,109,212,0.25)", stroke: "#7b6dd4", text: "#b3a5ff" },
+  root: { fill: "#eef0f3", stroke: "#9aa1ab", text: "#1f2329" },
+  red:  { fill: "#fdecea", stroke: "#b42318", text: "#912018" },
+  blue: { fill: "#eaf1fd", stroke: "#1a56db", text: "#17409c" },
+  disc: { fill: "#f0edfb", stroke: "#5b4bb7", text: "#44368f" },
 }
 
 // High-value process names that get elevated tier
@@ -67,7 +67,7 @@ function getTier(node: ApiNode): "root" | "red" | "blue" | "disc" {
 }
 
 // buildGraph no longer falls back to demo nodes when data is empty.
-// Returns null instead — the component renders a proper empty state.
+// Returns null instead - the component renders a proper empty state.
 // Demo nodes were silently misleading: analyst could not tell real from synthetic.
 function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] } | null {
   if (!data.nodes || data.nodes.length === 0) return null
@@ -131,7 +131,7 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
       idx: myIdx,
       id: node.id,
       label: node.name || "unknown",
-      sub: "pid " + node.id + (node.cmd ? " · " + node.cmd.replace(/^["\s]*/g, "").slice(0, 20) : ""),
+      sub: "pid " + node.id + (node.cmd ? " | " + node.cmd.replace(/^["\s]*/g, "").slice(0, 20) : ""),
       x: 20 + depth * 190,
       y: 20 + myRow * 52,
       hot,
@@ -160,7 +160,7 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
 const LEGEND_ITEMS = [
   { color: "#e5534b",                label: "Execution / Shell" },
   { color: "#7b6dd4",                label: "Discovery" },
-  { color: "rgba(255,255,255,0.28)", label: "Other process" },
+  { color: "#9aa1ab", label: "Other process" },
 ]
 
 export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: ApiTreeData; behaviors?: Behavior[] }) {
@@ -226,8 +226,8 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       ctx.moveTo(ax, ay)
       ctx.bezierCurveTo(cx, ay, cx, by, bx, by)
       ctx.strokeStyle = inPath
-        ? (e.hot ? "rgba(229,83,75,0.55)" : "rgba(61,184,144,0.35)")
-        : "rgba(255,255,255,0.16)"
+        ? (e.hot ? "#c97067" : "#7fb2a6")
+        : "#c9ced6"
       ctx.lineWidth = inPath ? (e.hot ? 1.5 : 1) : 0.75
       ctx.stroke()
     })
@@ -244,24 +244,24 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
 
       ctx.globalAlpha = alpha
       if (n.hot && inPath) {
-        ctx.shadowColor = "rgba(229,83,75,0.25)"
+        ctx.shadowColor = "rgba(180,35,24,0.18)"
         ctx.shadowBlur = 12 * s.scale
       }
       ctx.fillStyle = tc.fill
-      ctx.strokeStyle = isSel ? "rgba(61,184,144,0.65)" : tc.stroke
+      ctx.strokeStyle = isSel ? "#0f7b6c" : tc.stroke
       ctx.lineWidth = isSel || isHov ? 1.5 : 0.75
       roundRect(ctx, x, y, w, h, 3 * s.scale)
       ctx.shadowBlur = 0
 
       const fs = Math.max(9, 10 * s.scale)
-      ctx.fillStyle = inPath ? tc.text : "rgba(255,255,255,0.40)"
+      ctx.fillStyle = inPath ? tc.text : "#6b7280"
       ctx.font = `600 ${fs}px "JetBrains Mono",monospace`
       ctx.textBaseline = "top"
       ctx.fillText((n.label || "unknown").slice(0, 20), x + 8 * s.scale, y + 6 * s.scale)
 
       const fs2 = Math.max(7, 8.5 * s.scale)
       ctx.font = `${fs2}px "JetBrains Mono",monospace`
-      ctx.fillStyle = "rgba(255,255,255,0.55)"
+      ctx.fillStyle = "#5b6472"
       ctx.fillText((n.sub || "").slice(0, 26), x + 8 * s.scale, y + 18 * s.scale)
       ctx.globalAlpha = 1
     })
@@ -326,7 +326,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
       if (s.selected >= 0) {
         const n = flatNodes[s.selected]
         const nodePid = parseInt(n.id)
-        // Raw API node for this flat node — carries cmd/full_path/ts.
+        // Raw API node for this flat node - carries cmd/full_path/ts.
         const raw = (treeData?.nodes || []).find(x => x.id === n.id)
         // Try to match clicked node PID to a real behavior doc
         const matched = behaviors.find(b => {
@@ -334,7 +334,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
           return bpid !== undefined && parseInt(String(bpid)) === nodePid
         }) || (() => {
           // Fallback: match by process name. Windows images use backslashes,
-          // Linux images use forward slashes ("/usr/bin/bash") — split on
+          // Linux images use forward slashes ("/usr/bin/bash") - split on
           // both, otherwise Linux nodes can never match a behavior doc.
           const label = n.label.toLowerCase()
           const candidates = behaviors.filter(b => {
@@ -342,7 +342,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
             return bname && bname === label
           })
           if (!candidates.length) return undefined
-          // Prefer the behavior closest in time to the clicked node — the
+          // Prefer the behavior closest in time to the clicked node - the
           // first name match was often an unrelated startup shell (e.g. a
           // gnome-session bash instead of the attack bash at the node time).
           const ref = raw?.ts ? new Date(raw.ts).getTime() : NaN
@@ -356,7 +356,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
         if (matched) {
           setSelectedBehavior(matched)
         } else {
-          // No behavior doc — build a stub that carries the raw node data
+          // No behavior doc - build a stub that carries the raw node data
           // (full_path / cmd / ts live on the API node, not the flat node)
           // so the Intel panel can show the observed process details.
           setSelectedBehavior(stubBehavior({
@@ -415,7 +415,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
     draw()
   }
 
-  // Empty state — shown when no real process lineage exists.
+  // Empty state - shown when no real process lineage exists.
   // This is the correct behaviour: tell the analyst there is no data,
   // rather than silently rendering synthetic nodes.
   if (!graph) {
@@ -457,7 +457,7 @@ export default function ProcessTree({ treeData, behaviors = [] }: { treeData?: A
 
       {/* Hint text */}
       <div style={{ position: "absolute", bottom: 8, left: 14, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", pointerEvents: "none" }}>
-        hover to trace · click to pin · scroll to zoom · drag to pan
+        Hover to trace. Click to pin. Scroll to zoom. Drag to pan.
       </div>
 
       {/* Zoom controls */}

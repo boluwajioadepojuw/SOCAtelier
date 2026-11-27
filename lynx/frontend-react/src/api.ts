@@ -58,7 +58,7 @@ export const fetchBriefing = (behaviorId: string) =>
     `/brief/${behaviorId}`
   )
 
-// Centralised network context fetch — single source of truth.
+// Centralised network context fetch - single source of truth.
 // Throws on non-ok response so callers can handle errors consistently.
 export async function fetchNetworkContext(behaviorId: string) {
   const res = await fetch(`${BASE}/behaviors/${behaviorId}/network_context`)

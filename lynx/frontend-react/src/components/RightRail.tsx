@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
-// fetchNetworkContext now imported from api.ts — single source of truth.
-// Previously defined as a local function here and duplicated in CrossLayerTab.tsx.
+// fetchNetworkContext now imported from api.ts - single source of truth.
 import { fetchBriefing, fetchCases, fetchCaseSummary, fetchNetworkContext, fetchSimilarCases } from "../api"
 import WorkflowPanel from "./WorkflowPanel"
 import type { NetworkEvent, SuricataAlert } from "../types"
@@ -52,14 +51,14 @@ function BriefingPanel({ data }: { data: BriefingData | undefined }) {
           <div style={{ fontSize: 20, fontWeight: 700, fontFamily: "var(--mono)", color: b?.escalate ? "var(--red)" : "var(--amb)" }}>
             {b?.escalate ? "HIGH" : "MED"}
           </div>
-          <div style={{ fontSize: 9, color: "var(--t3)", lineHeight: 1.4 }}>escalate<br />recommendation</div>
+          <div style={{ fontSize: 11, color: "var(--t3)", lineHeight: 1.4 }}>escalate<br />recommendation</div>
         </div>
       </div>
       <div style={{ fontSize: 11, color: "var(--t1)", fontWeight: 500, lineHeight: 1.5, marginBottom: 7 }}>
         {b?.summary}
       </div>
-      <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 5 }}>
-        Playbook — click a step to run it
+      <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 5 }}>
+        Playbook - click a step to run it
       </div>
       {steps.map((step: string, i: number) => (
         <button key={i} onClick={() => runStep(i)}
@@ -70,7 +69,7 @@ function BriefingPanel({ data }: { data: BriefingData | undefined }) {
             borderRadius: 4, padding: "6px 8px", cursor: "pointer",
             color: i === 0 ? "var(--t1)" : "var(--t2)", fontFamily: "inherit",
           }}>
-          <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", flexShrink: 0, marginTop: 1 }}>0{i + 1}</span>
+          <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--teal)", flexShrink: 0, marginTop: 1 }}>0{i + 1}</span>
           <span style={{ fontSize: 10, lineHeight: 1.4 }}>{step}</span>
         </button>
       ))}
@@ -121,11 +120,11 @@ export default function RightRail() {
       <div style={{ display: "flex", borderBottom: "1px solid var(--ln)", flexShrink: 0 }}>
         {TABS.map((t, i) => (
           <div key={t} onClick={() => setActiveRailTab(i)} style={{
-            flex: 1, fontSize: 9, fontFamily: "var(--mono)", letterSpacing: "0.06em",
+            flex: 1, fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal",
             color: activeRailTab === i ? "var(--teal)" : "var(--t3)",
             textAlign: "center", padding: "7px 0", cursor: "pointer",
             borderBottom: `1.5px solid ${activeRailTab === i ? "var(--teal)" : "transparent"}`,
-            textTransform: "uppercase",
+            textTransform: "none",
           }}>{t}</div>
         ))}
       </div>
@@ -143,8 +142,8 @@ export default function RightRail() {
 
             <div style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, marginTop: 8 }}>
               <div style={{ width: 4, height: 4, borderRadius: "50%", background: selectedCase?.status === "OPEN" ? "var(--red)" : "var(--teal)" }} />
-              <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>
-                {selectedCase ? `${selectedCase.status.toUpperCase()} · risk ${selectedCase.risk_score.toLocaleString()} · ${caseAge(selectedCase.created_at)}` : "no case selected"}
+              <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>
+                {selectedCase ? `${selectedCase.status.toUpperCase()} | risk ${selectedCase.risk_score.toLocaleString()} | ${caseAge(selectedCase.created_at)}` : "no case selected"}
               </span>
             </div>
 
@@ -154,7 +153,7 @@ export default function RightRail() {
               <div style={{ fontSize: 10, color: "var(--t3)", marginTop: 10 }}>Loading briefing...</div>
             ) : selectedBehavior && selectedBehavior.behavior_id && briefQuery.isError ? (
               <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
-                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>Detection fields</div>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 6 }}>Detection fields</div>
                 {[
                   ["Detection", selectedBehavior.description || "unknown"],
                   ...(selectedBehavior.process_name ? [["Process", selectedBehavior.process_name]] : []),
@@ -164,45 +163,45 @@ export default function RightRail() {
                   ["Host", selectedBehavior.host || (selectedCase?.grouped_by?.shared_host as string) || "unknown"],
                 ].map(([k, v]) => (
                   <div key={k} style={{ display: "flex", gap: 8, marginBottom: 3 }}>
-                    <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", width: 80, flexShrink: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>{k}</span>
-                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
+                    <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", width: 80, flexShrink: 0, textTransform: "none", letterSpacing: "normal" }}>{k}</span>
+                    <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
                   </div>
                 ))}
                 <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
                   {selectedBehavior.mitre_technique && (
                     <a href={"https://attack.mitre.org/techniques/" + selectedBehavior.mitre_technique}
                       target="_blank" rel="noreferrer" title="Open the technique in MITRE ATT&CK"
-                      style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", textDecoration: "none",
+                      style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--teal)", textDecoration: "none",
                         border: "1px solid var(--ln)", borderRadius: 4, padding: "4px 8px", background: "var(--bg4)" }}>
-                      MITRE {selectedBehavior.mitre_technique} ↗
+                      MITRE {selectedBehavior.mitre_technique} 
                     </a>
                   )}
                   <a href="http://localhost:5601/app/discover" target="_blank" rel="noreferrer"
                     title="Open the raw telemetry in Kibana Discover"
-                    style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)", textDecoration: "none",
+                    style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t2)", textDecoration: "none",
                       border: "1px solid var(--ln)", borderRadius: 4, padding: "4px 8px", background: "var(--bg4)" }}>
-                    Kibana raw events ↗
+                    Kibana raw events 
                   </a>
                 </div>
               </div>
             ) : !selectedBehavior && selectedCase && summaryQuery.data ? (
               <>
-                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 6 }}>
                   Case summary
                 </div>
                 <div style={{ fontSize: 11, color: "var(--t1)", lineHeight: 1.55, borderLeft: "2px solid var(--teal3)", paddingLeft: 8 }}>
                   {summaryQuery.data}
                 </div>
-                <div style={{ marginTop: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>
+                <div style={{ marginTop: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>
                   Click a process node to get the behavior briefing.
                 </div>
               </>
             ) : selectedBehavior ? (
-              // Stub node (no behavior record matched) — show the raw
+              // Stub node (no behavior record matched) - show the raw
               // process data observed in the telemetry window instead of
               // leaving the panel empty.
               <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
-                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>Raw process</div>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 6 }}>Raw process</div>
                 {[
                   ["Process", selectedBehavior.process_name || "unknown"],
                   ["Path", selectedBehavior.image || "unknown"],
@@ -210,8 +209,8 @@ export default function RightRail() {
                   ...(selectedBehavior.timestamp ? [["Observed", selectedBehavior.timestamp]] : []),
                 ].map(([k, v]) => (
                   <div key={k} style={{ display: "flex", gap: 8, marginBottom: 3 }}>
-                    <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", width: 80, flexShrink: 0, textTransform: "uppercase", letterSpacing: "0.06em" }}>{k}</span>
-                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
+                    <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", width: 80, flexShrink: 0, textTransform: "none", letterSpacing: "normal" }}>{k}</span>
+                    <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
                   </div>
                 ))}
               </div>
@@ -225,20 +224,20 @@ export default function RightRail() {
 
         {activeRailTab === 1 && selectedCase && (
           <>
-            <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>
+            <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 6 }}>
               Entities
             </div>
 
-            {/* Static entity rows — arrows removed. These rows are informational,
+            {/* Static entity rows - arrows removed. These rows are informational,
                 not interactive. The arrow implied clickability that did not exist. */}
             {[
-              ["◈", selectedCase.case_id, "case"],
+              ["", selectedCase.case_id, "case"],
               ...(selectedCase.osticket_ticket_id != null
-                ? ([["◈", `ticket #${selectedCase.osticket_ticket_id}`, "osTicket"]] as [string, string, string][])
+                ? ([["", `ticket #${selectedCase.osticket_ticket_id}`, "osTicket"]] as [string, string, string][])
                 : []),
-              ["◈", `${selectedCase.behavior_count} behaviors`, "count"],
-              ["◈", `risk ${selectedCase.risk_score.toLocaleString()}`, "score"],
-              ["◈", selectedCase.grouped_by.shared_host || "unknown host", "host"],
+              ["", `${selectedCase.behavior_count} behaviors`, "count"],
+              ["", `risk ${selectedCase.risk_score.toLocaleString()}`, "score"],
+              ["", selectedCase.grouped_by.shared_host || "unknown host", "host"],
             ].map(([icon, val, type]) => (
               <div
                 key={String(type)}
@@ -251,16 +250,16 @@ export default function RightRail() {
                 <span style={{ fontSize: 11, color: "var(--t3)" }}>{icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t2)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{val}</div>
-                  <div style={{ fontSize: 8, color: "var(--t3)" }}>{type}</div>
+                  <div style={{ fontSize: 10, color: "var(--t3)" }}>{type}</div>
                 </div>
               </div>
             ))}
 
-            {/* Similar cases — pattern recognition for the L1 */}
+            {/* Similar cases - pattern recognition for the L1 */}
             {selectedBehavior?.behavior_id && similarQuery.data?.similar && similarQuery.data.similar.length > 0 && (
               <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
-                <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--teal)", textTransform: "uppercase", marginBottom: 5 }}>
-                  Similar cases — same technique before
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--teal)", textTransform: "none", marginBottom: 5 }}>
+                  Similar cases - same technique before
                 </div>
                 {similarQuery.data.similar.map((s: { case_id: string; count: number; last_seen: string }) => (
                   <button key={s.case_id}
@@ -278,7 +277,7 @@ export default function RightRail() {
                       padding: "4px 2px", textAlign: "left", fontFamily: "inherit",
                     }}>
                     <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t2)" }}>{s.case_id}</span>
-                    <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>{s.count} behaviors</span>
+                    <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>{s.count} behaviors</span>
                   </button>
                 ))}
               </div>
@@ -288,35 +287,35 @@ export default function RightRail() {
                 Guides analyst to click a process node to load network context. */}
             {!selectedBehavior?.behavior_id && (
               <div style={{
-                marginTop: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)",
+                marginTop: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)",
                 lineHeight: 1.5, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3,
               }}>
                 Click a process node in the tree to load network context.
               </div>
             )}
 
-            {/* Network context section — shown when behavior selected */}
+            {/* Network context section - shown when behavior selected */}
             {selectedBehavior?.behavior_id && (() => {
               const nd = networkQuery.data
               if (networkQuery.isLoading) return (
-                <div style={{ marginTop: 10, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>
+                <div style={{ marginTop: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>
                   Loading network context...
                 </div>
               )
               if (networkQuery.isError) return (
                 <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
-                  <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 3 }}>
-                    Network · no context
+                  <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "none", letterSpacing: "normal", marginBottom: 3 }}>
+                    Network | no context
                   </div>
-                  <div style={{ fontSize: 9, color: "var(--t3)" }}>No network telemetry for this process.</div>
+                  <div style={{ fontSize: 11, color: "var(--t3)" }}>No network telemetry for this process.</div>
                 </div>
               )
               if (!nd?.has_network_data) return (
                 <div style={{ marginTop: 10, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3, border: "1px solid var(--ln)" }}>
-                  <div style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 3 }}>
-                    Network · no corroboration
+                  <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "none", letterSpacing: "normal", marginBottom: 3 }}>
+                    Network | no corroboration
                   </div>
-                  <div style={{ fontSize: 9, color: "var(--t3)" }}>No Suricata events in ±15min window.</div>
+                  <div style={{ fontSize: 11, color: "var(--t3)" }}>No Suricata events in ±15min window.</div>
                 </div>
               )
               const events = nd.network_events || []
@@ -325,16 +324,16 @@ export default function RightRail() {
               return (
                 <div style={{ marginTop: 10 }}>
                   <div style={{ height: 1, background: "var(--ln2)", marginBottom: 8 }} />
-                  <div style={{ fontSize: 8, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--teal)", textTransform: "uppercase", marginBottom: 6 }}>
-                    Network · {nd.summary?.returned} suricata events
+                  <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--teal)", textTransform: "none", marginBottom: 6 }}>
+                    Network | {nd.summary?.returned} suricata events
                   </div>
 
                   {/* Destination IPs */}
                   {uniqueIps.length > 0 && (
                     <div style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 8, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 4 }}>DEST IPs</div>
+                      <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 4 }}>DEST IPs</div>
                       {uniqueIps.map((ip: string) => (
-                        <div key={ip} style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)", padding: "2px 6px", background: "var(--bg3)", borderRadius: 2, marginBottom: 2 }}>
+                        <div key={ip} style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t2)", padding: "2px 6px", background: "var(--bg3)", borderRadius: 2, marginBottom: 2 }}>
                           {ip}
                         </div>
                       ))}
@@ -344,24 +343,24 @@ export default function RightRail() {
                   {/* HTTP/fileinfo events */}
                   {events.length > 0 && (
                     <div style={{ marginBottom: 8 }}>
-                      <div style={{ fontSize: 8, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 4 }}>HTTP FLOWS ({events.length})</div>
+                      <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 4 }}>HTTP FLOWS ({events.length})</div>
                       {events.slice(0, 4).map((e: NetworkEvent, i: number) => (
                         <div key={i} style={{ marginBottom: 4, padding: "4px 6px", background: "var(--bg3)", borderRadius: 2, border: "1px solid var(--ln)" }}>
-                          <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--teal)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {e.dest_ip}:{e.dest_port}
                           </div>
                           {e.url && (
-                            <div style={{ fontSize: 8, color: "var(--t3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <div style={{ fontSize: 10, color: "var(--t3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {e.url}
                             </div>
                           )}
-                          <div style={{ fontSize: 8, color: "var(--t4)", fontFamily: "var(--mono)" }}>
+                          <div style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)" }}>
                             {new Date(e.timestamp).toISOString().slice(11, 19)}
                           </div>
                         </div>
                       ))}
                       {events.length > 4 && (
-                        <div style={{ fontSize: 8, color: "var(--t3)", fontFamily: "var(--mono)" }}>+{events.length - 4} more</div>
+                        <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)" }}>+{events.length - 4} more</div>
                       )}
                     </div>
                   )}
@@ -369,14 +368,14 @@ export default function RightRail() {
                   {/* Suricata alerts */}
                   {alerts.length > 0 && (
                     <div>
-                      <div style={{ fontSize: 8, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 4 }}>ALERTS ({alerts.length})</div>
+                      <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginBottom: 4 }}>ALERTS ({alerts.length})</div>
                       {alerts.slice(0, 3).map((a: SuricataAlert, i: number) => (
                         <div key={i} style={{ marginBottom: 4, padding: "4px 6px", background: "var(--red2)", borderRadius: 2, border: "1px solid var(--red3)" }}>
-                          <div style={{ fontSize: 9, color: "var(--red)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <div style={{ fontSize: 11, color: "var(--red)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {a.signature}
                           </div>
-                          <div style={{ fontSize: 8, color: "var(--t3)", fontFamily: "var(--mono)" }}>
-                            sid:{a.signature_id} · sev:{a.severity}
+                          <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)" }}>
+                            sid:{a.signature_id} | sev:{a.severity}
                           </div>
                         </div>
                       ))}

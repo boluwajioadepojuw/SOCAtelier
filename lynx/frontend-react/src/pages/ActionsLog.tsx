@@ -59,7 +59,7 @@ export default function ActionsLog({ onNavigateToInvestigation }: Props) {
         <div style={{ display: "flex", alignItems: "baseline", gap: 12, marginBottom: 10 }}>
           <span style={{ fontSize: 14, fontWeight: 600, color: "var(--t1)" }}>Actions Log</span>
           <span style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)" }}>analyst decision audit trail</span>
-          <span style={{ marginLeft: "auto", fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", background: "var(--bg3)", border: "1px solid var(--ln2)", padding: "2px 8px", borderRadius: 3 }}>
+          <span style={{ marginLeft: "auto", fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", background: "var(--bg3)", border: "1px solid var(--ln2)", padding: "2px 8px", borderRadius: 3 }}>
             {isLoading ? "loading..." : `${total} total`}
           </span>
         </div>
@@ -69,8 +69,8 @@ export default function ActionsLog({ onNavigateToInvestigation }: Props) {
             const isActive = filter === f.key
             return (
               <button key={f.key} onClick={() => setFilter(f.key)} style={{
-                fontSize: 9, fontFamily: "var(--mono)", padding: "3px 10px",
-                borderRadius: 3, cursor: "pointer", letterSpacing: "0.05em",
+                fontSize: 11, fontFamily: "var(--mono)", padding: "3px 10px",
+                borderRadius: 3, cursor: "pointer", letterSpacing: "normal",
                 border: `1px solid ${isActive ? (b.border || "var(--teal3)") : "var(--ln2)"}`,
                 background: isActive ? (b.bg || "var(--teal2)") : "transparent",
                 color: isActive ? (b.color || "var(--teal)") : "var(--t3)",
@@ -101,8 +101,8 @@ export default function ActionsLog({ onNavigateToInvestigation }: Props) {
                 {["Behavior", "Case", "Action", "Note", "Actor", "Timestamp"].map(h => (
                   <th key={h} style={{
                     textAlign: "left", padding: "7px 14px",
-                    fontSize: 9, fontWeight: 700, letterSpacing: "0.08em",
-                    textTransform: "uppercase", color: "var(--t3)",
+                    fontSize: 11, fontWeight: 700, letterSpacing: "normal",
+                    textTransform: "none", color: "var(--t3)",
                     borderBottom: "1px solid var(--ln2)",
                   }}>{h}</th>
                 ))}
@@ -124,21 +124,21 @@ export default function ActionsLog({ onNavigateToInvestigation }: Props) {
                           title="Click to investigate"
                         >{a.behavior_id}</span>
                       ) : (
-                        <span style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)" }}>—</span>
+                        <span style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)" }}>-</span>
                       )}
                     </td>
                     <td style={{ padding: "9px 14px", fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>
-                      {a.case_id || "—"}
+                      {a.case_id || "-"}
                     </td>
                     <td style={{ padding: "9px 14px" }}>
                       <span style={{
-                        fontSize: 9, fontWeight: 700, letterSpacing: "0.05em",
+                        fontSize: 11, fontWeight: 700, letterSpacing: "normal",
                         padding: "2px 7px", borderRadius: 3,
                         color: badge.color, background: badge.bg, border: `1px solid ${badge.border}`,
                       }}>{a.action}</span>
                     </td>
                     <td style={{ padding: "9px 14px", fontSize: 11, color: "var(--t2)", maxWidth: 300 }}>
-                      {a.note || <span style={{ color: "var(--t4)" }}>—</span>}
+                      {a.note || <span style={{ color: "var(--t4)" }}>-</span>}
                     </td>
                     <td style={{ padding: "9px 14px", fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>
                       {a.actor}

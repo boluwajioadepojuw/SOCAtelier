@@ -42,7 +42,7 @@ export default function HuntWorkbench() {
     staleTime: Infinity,
   })
 
-  // Consume pivot from CrossLayerTab — pre-fill template + params.
+  // Consume pivot from CrossLayerTab - pre-fill template + params.
   // The pivot is an external event (a click in another view); the state
   // updates happen in a scheduled callback, not synchronously in the
   // effect body, so they cannot cause cascading renders.
@@ -129,7 +129,7 @@ export default function HuntWorkbench() {
       {/* Sidebar */}
       <div style={{ width: 240, flexShrink: 0, background: "var(--bg1)", borderRight: "1px solid var(--ln)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ padding: "10px 12px 8px", borderBottom: "1px solid var(--ln)" }}>
-          <span style={{ fontSize: 9, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase" }}>Hunt templates</span>
+          <span style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none" }}>Hunt templates</span>
         </div>
         <div style={{ flex: 1, overflowY: "auto" }}>
           {isLoading && <div style={{ padding: 12, fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)" }}>loading...</div>}
@@ -141,7 +141,7 @@ export default function HuntWorkbench() {
               background: activeId === t.id ? "var(--bg3)" : "transparent",
               transition: "background 0.1s",
             }}>
-              <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--teal)", marginBottom: 2 }}>{t.id}</div>
+              <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--teal)", marginBottom: 2 }}>{t.id}</div>
               <div style={{ fontSize: 11, color: "var(--t1)", fontWeight: 500, marginBottom: 3 }}>{t.name}</div>
               <div style={{ fontSize: 10, color: "var(--t3)", lineHeight: 1.4 }}>{t.description}</div>
             </div>
@@ -160,7 +160,7 @@ export default function HuntWorkbench() {
         ) : (
           <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px" }}>
 
-            {/* Pivot source banner — shown when navigated from CrossLayerTab */}
+            {/* Pivot source banner - shown when navigated from CrossLayerTab */}
             {params._pivotLabel && (
               <div style={{
                 marginBottom: 12, padding: "6px 10px",
@@ -168,14 +168,14 @@ export default function HuntWorkbench() {
                 borderLeft: "3px solid var(--teal)", borderRadius: 2,
                 display: "flex", alignItems: "center", gap: 8,
               }}>
-                <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--teal)", letterSpacing: "0.08em", textTransform: "uppercase" }}>
+                <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--teal)", letterSpacing: "normal", textTransform: "none" }}>
                   Pivot
                 </span>
-                <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t2)" }}>
+                <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t2)" }}>
                   {params._pivotLabel}
                 </span>
                 {params._sourceCase && (
-                  <span style={{ fontSize: 8, fontFamily: "var(--mono)", color: "var(--t4)", marginLeft: 4 }}>
+                  <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)", marginLeft: 4 }}>
                     from {params._sourceCase}
                   </span>
                 )}
@@ -189,7 +189,7 @@ export default function HuntWorkbench() {
             {/* Params */}
             {activeTemplate.params.length > 0 && (
               <div style={{ background: "var(--bg2)", border: "1px solid var(--ln2)", borderRadius: 4, padding: "12px 16px", marginBottom: 14 }}>
-                <div style={{ fontSize: 9, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 10 }}>Parameters</div>
+                <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 10 }}>Parameters</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12 }}>
                   {activeTemplate.params.map(p => (
                     <div key={p.name} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -216,7 +216,7 @@ export default function HuntWorkbench() {
               padding: "7px 20px", background: "var(--teal)", color: "var(--bg0)",
               border: "none", borderRadius: 3, fontSize: 11, fontWeight: 700,
               cursor: running ? "not-allowed" : "pointer",
-              opacity: running ? 0.6 : 1, marginBottom: 16, letterSpacing: "0.04em",
+              opacity: running ? 0.6 : 1, marginBottom: 16, letterSpacing: "normal",
             }}>{running ? "Running..." : "Run Hunt"}</button>
 
             {runError && (
@@ -228,7 +228,7 @@ export default function HuntWorkbench() {
             {/* Query */}
             {result?.query && (
               <div style={{ background: "var(--bg2)", border: "1px solid var(--ln)", borderRadius: 4, padding: "10px 14px", marginBottom: 14 }}>
-                <div style={{ fontSize: 9, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase", marginBottom: 6 }}>ES|QL Query</div>
+                <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 6 }}>ES|QL Query</div>
                 <pre style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t2)", whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{result.query}</pre>
               </div>
             )}
@@ -237,18 +237,18 @@ export default function HuntWorkbench() {
             {result && (
               <div style={{ background: "var(--bg1)", border: "1px solid var(--ln2)", borderRadius: 4, overflow: "hidden", marginBottom: 14 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", borderBottom: "1px solid var(--ln)", background: "var(--bg2)" }}>
-                  <span style={{ fontSize: 9, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--t3)", textTransform: "uppercase" }}>Results</span>
-                  <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", background: "var(--bg3)", padding: "1px 6px", borderRadius: 2 }}>{result.total} rows</span>
+                  <span style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none" }}>Results</span>
+                  <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", background: "var(--bg3)", padding: "1px 6px", borderRadius: 2 }}>{result.total} rows</span>
                   <button onClick={askLLM} disabled={copilotLoading} style={{
-                    marginLeft: "auto", fontSize: 9, fontFamily: "var(--mono)", padding: "3px 10px",
+                    marginLeft: "auto", fontSize: 11, fontFamily: "var(--mono)", padding: "3px 10px",
                     border: "1px solid var(--teal3)", background: "var(--teal2)", color: "var(--teal)",
                     borderRadius: 3, cursor: "pointer", opacity: copilotLoading ? 0.6 : 1,
-                  }}>{copilotLoading ? "Processing..." : "Generate brief"}</button>
+                  }}>{copilotLoading ? "Processing..." : "Generate summary"}</button>
                 </div>
 
                 {result.rows.length === 0 ? (
                   <div style={{ padding: 20, fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)", textAlign: "center" }}>
-                    No results — try adjusting parameters or expanding the time window
+                    No results - try adjusting parameters or expanding the time window
                   </div>
                 ) : (
                   <div style={{ overflowX: "auto" }}>
@@ -257,7 +257,7 @@ export default function HuntWorkbench() {
                         <thead>
                           <tr style={{ background: "var(--bg2)" }}>
                             {result.columns.map((c, i) => (
-                              <th key={i} style={{ padding: "6px 12px", textAlign: "left", fontSize: 9, fontWeight: 700, letterSpacing: "0.06em", color: "var(--t3)", borderBottom: "1px solid var(--ln)", whiteSpace: "nowrap", textTransform: "uppercase" }}>
+                              <th key={i} style={{ padding: "6px 12px", textAlign: "left", fontSize: 11, fontWeight: 700, letterSpacing: "normal", color: "var(--t3)", borderBottom: "1px solid var(--ln)", whiteSpace: "nowrap", textTransform: "none" }}>
                                 {c.name}
                               </th>
                             ))}
@@ -289,18 +289,18 @@ export default function HuntWorkbench() {
             {/* Copilot */}
             {copilot && (
               <div style={{ background: "var(--bg2)", border: "1px solid var(--teal3)", borderRadius: 4, padding: "12px 16px", borderLeft: "3px solid var(--teal)" }}>
-                <div style={{ fontSize: 9, fontFamily: "var(--mono)", letterSpacing: "0.08em", color: "var(--teal)", textTransform: "uppercase", marginBottom: 8 }}>LLM Co-pilot</div>
+                <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--teal)", textTransform: "none", marginBottom: 8 }}>LLM Co-pilot</div>
                 <div style={{ fontSize: 11, color: "var(--t1)", lineHeight: 1.6, marginBottom: 10 }}>{copilot.summary}</div>
                 {copilot.findings.length > 0 && <>
-                  <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>Findings</div>
+                  <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "none", letterSpacing: "normal", marginBottom: 6 }}>Findings</div>
                   {copilot.findings.map((f, i) => (
                     <div key={i} style={{ fontSize: 10, color: "var(--t2)", display: "flex", gap: 6, marginBottom: 3 }}>
-                      <span style={{ color: "var(--teal)" }}>·</span><span>{f}</span>
+                      <span style={{ color: "var(--teal)" }}>|</span><span>{f}</span>
                     </div>
                   ))}
                 </>}
                 {copilot.recommended_actions.length > 0 && <>
-                  <div style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6, marginTop: 8 }}>Recommended actions</div>
+                  <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)", textTransform: "none", letterSpacing: "normal", marginBottom: 6, marginTop: 8 }}>Recommended actions</div>
                   {copilot.recommended_actions.map((a, i) => (
                     <div key={i} style={{ fontSize: 10, color: "var(--t2)", display: "flex", gap: 6, marginBottom: 3 }}>
                       <span style={{ color: "var(--amb)" }}>→</span><span>{a}</span>
@@ -310,7 +310,7 @@ export default function HuntWorkbench() {
                 {copilot.mitre_tags.length > 0 && (
                   <div style={{ marginTop: 8, display: "flex", gap: 4, flexWrap: "wrap" }}>
                     {copilot.mitre_tags.map((t, i) => (
-                      <span key={i} style={{ fontSize: 9, fontFamily: "var(--mono)", padding: "2px 6px", borderRadius: 2, background: "var(--pur2)", color: "var(--pur)", border: "1px solid var(--pur3)" }}>{t}</span>
+                      <span key={i} style={{ fontSize: 11, fontFamily: "var(--mono)", padding: "2px 6px", borderRadius: 2, background: "var(--pur2)", color: "var(--pur)", border: "1px solid var(--pur3)" }}>{t}</span>
                     ))}
                   </div>
                 )}
