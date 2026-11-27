@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { getAnalyst } from "../analyst"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { fetchNocStatus, fetchShift, runNocCheck, saveHandover } from "../api"
@@ -41,11 +41,9 @@ export default function Operations() {
   const noc = useQuery({ queryKey: ["noc"], queryFn: fetchNocStatus, refetchInterval: 60000 })
   const shift = useQuery({ queryKey: ["shift", segment], queryFn: () => fetchShift(segment) })
 
-  // The server decides the current shift (23-07 at midnight, etc.). Use its
-  // answer instead of hardcoding a segment that may be hours out of date.
-  useEffect(() => {
-    if (!segment && shift.data?.segment) setSegment(shift.data.segment)
-  }, [segment, shift.data?.segment])
+  // The server decides the current shift (23-07 at midnight, etc.). Until the
+  // operator picks one, display and submit the server's answer.
+  const activeSegment = segment || shift.data?.segment || ""
 
   async function doCheck() {
     setBusy("noc"); setMessage(null)
@@ -62,7 +60,7 @@ export default function Operations() {
   async function doHandover() {
     setBusy("shift"); setMessage(null)
     try {
-      const res = await saveHandover({ analyst, note, segment })
+      const res = await saveHandover({ analyst, note, segment: activeSegment })
       await qc.invalidateQueries({ queryKey: ["shift"] })
       setNote("")
       setMessage("Handover saved for shift " + res.handover.shift_id)
@@ -141,7 +139,7 @@ export default function Operations() {
           <div style={heading}>Shift | handover</div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <span style={{ fontSize: 11, color: "var(--t3)", fontFamily: "var(--mono)" }}>{shift.data?.shift_id || ""}</span>
-            <select value={segment} onChange={e => setSegment(e.target.value)} style={{ ...input, fontSize: 11 }}>
+            <select value={activeSegment} onChange={e => setSegment(e.target.value)} style={{ ...input, fontSize: 11 }}>
               {(shift.data?.segments || ["07-15", "15-23", "23-07"]).map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             <input value={analyst} onChange={e => setAnalyst(e.target.value)} style={{ ...input, width: 110, fontSize: 11 }} placeholder="analyst" />
