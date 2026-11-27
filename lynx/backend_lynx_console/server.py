@@ -1323,6 +1323,28 @@ def _index_counts(indexes, host=None, start=None, end=None):
         return False, 0, str(exc)[:160]
 
 
+def _case_host(case_id, case):
+    """Host used by the tabs: the behaviour host wins over the case summary field.
+
+    June replay cases say grouped_by.shared_host = 'win-soc-lab' while their
+    behaviours and raw documents say 'WIN-SOC-01'. Mixing the two made every
+    raw-telemetry count zero.
+    """
+    try:
+        resp = es.search(index="lynx-behaviors", body={
+            "size": 1, "query": {"term": {"case_id.keyword": case_id}},
+            "sort": [{"timestamp": {"order": "asc"}}], "_source": ["host"]})
+        hits = resp["hits"]["hits"]
+        if hits:
+            host = hits[0]["_source"].get("host")
+            if host:
+                return host
+    except Exception:
+        pass
+    grouped = case.get("grouped_by") or {}
+    return grouped.get("shared_host") or case.get("host")
+
+
 @app.get("/api/cases/{case_id}/diagnostics")
 async def case_diagnostics(case_id: str):
     """Per-case data availability: behaviours, raw telemetry, NDR."""
@@ -1330,7 +1352,7 @@ async def case_diagnostics(case_id: str):
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
 
-    host = (case.get("grouped_by") or {}).get("shared_host") or case.get("host")
+    host = _case_host(case_id, case)
     behaviours, first_ts, last_ts = 0, None, None
     try:
         resp = es.search(index="lynx-behaviors", body={
@@ -1359,7 +1381,8 @@ async def case_diagnostics(case_id: str):
 
     if behaviours > 0:
         raw_available, raw_docs, raw_error = _index_counts(RAW_TREE_INDEXES, host, start, end)
-        ndr_available, ndr_docs, ndr_error = _index_counts(NDR_INDEXES, host, start, end)
+        # NDR records carry src_ip/dest_ip, not host.name: window-only count.
+        ndr_available, ndr_docs, ndr_error = _index_counts(NDR_INDEXES, None, start, end)
     else:
         # No behaviours = no time window to measure; do not report unrelated docs.
         raw_available, raw_docs, raw_error = True, 0, None
@@ -1401,7 +1424,7 @@ async def case_raw_events(case_id: str, limit: int = 100):
     case = _find_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
-    host = (case.get("grouped_by") or {}).get("shared_host") or case.get("host")
+    host = _case_host(case_id, case)
 
     first_ts = last_ts = None
     try:

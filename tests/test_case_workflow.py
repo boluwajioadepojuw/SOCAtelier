@@ -143,3 +143,12 @@ def test_fp_report_renders_markdown_and_totals():
     assert "reg_query" in report
     assert "Behaviors observed" in report
     assert "| 1 |" in report
+
+
+def test_case_context_derives_origin_when_missing():
+    replay = wf.case_context({"case_id": "CASE-004", "risk_score": 100,
+                              "created_at": "2026-06-10T17:39:00"}, [])
+    assert replay["data_origin"] == "replay"
+    live = wf.case_context({"case_id": "CASE-011", "risk_score": 100,
+                            "created_at": "2026-10-30T10:30:00"}, [])
+    assert live["data_origin"] == "live"

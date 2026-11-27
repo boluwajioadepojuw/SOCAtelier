@@ -142,6 +142,13 @@ def case_context(case, assets):
     asset = asset_for_host(assets, host)
     enriched.update(effective_priority(case.get("risk_score"), asset.get("criticality")))
     enriched["asset"] = asset
+    # Origin for cases created before the provenance marker existed.
+    if not enriched.get("data_origin"):
+        created = str(case.get("created_at") or "")
+        if created.startswith("2026-06"):
+            enriched["data_origin"] = "replay"
+        elif created:
+            enriched["data_origin"] = "live"
     enriched.setdefault("assignee", None)
     enriched.setdefault("closure_outcome", None)
     enriched.setdefault("closure_note", None)
