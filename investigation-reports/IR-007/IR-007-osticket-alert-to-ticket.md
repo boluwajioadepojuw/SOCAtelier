@@ -1,5 +1,12 @@
 # IR-007: Brute-Force Alert to osTicket Ticket, Full SOC L1 Workflow
 
+> **Legacy document.** This report describes the early design where the osTicket
+> bridge opened tickets automatically. The current workflow is ticket-first:
+> the analyst opens the ticket, then triage actions unlock. Use
+> [docs/templates/CASE_CLOSEOUT.md](../../docs/templates/CASE_CLOSEOUT.md) and
+> [docs/templates/SHIFT_HANDOVER.md](../../docs/templates/SHIFT_HANDOVER.md) for
+> the current documentation.
+
 **Classification:** Controlled Simulation
 **Analyst:** Boluwaji Oluwaseyi Adepoju
 **Date:** 20/06/2026

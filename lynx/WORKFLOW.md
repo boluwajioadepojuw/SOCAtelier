@@ -55,3 +55,19 @@ the two questions a help-desk-to-SOC candidate fails without this loop. The
 queue priority is also business-aware now:
 `priority = detection risk band x asset criticality` (`case_workflow.py`),
 so a noisy case on a lab box no longer outranks a real one on a critical host.
+
+
+## After the case
+
+The console records the decision. The paperwork that goes with it is in
+[docs/](../docs/README.md):
+
+- [Case closeout](../docs/templates/CASE_CLOSEOUT.md) for a finished case
+- [Shift handover](../docs/templates/SHIFT_HANDOVER.md) at the end of the shift
+- [Daily operations report](../docs/templates/DAILY_OPERATIONS_REPORT.md)
+- [KPI definitions](../docs/KPI.md) (definitions now, measurement next)
+- [Known limitations](../docs/KNOWN_LIMITATIONS.md) before any demo
+
+Worked examples: [closed case](../docs/examples/CASE-CLOSEOUT-CASE-003.md),
+[shift handover](../docs/examples/SHIFT-HANDOVER-2026-11-28.md) and
+[daily report](../docs/examples/DAILY-REPORT-2026-11-28.md).

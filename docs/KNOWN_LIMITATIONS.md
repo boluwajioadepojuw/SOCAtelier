@@ -1,0 +1,45 @@
+# Known limitations
+
+This is a lab. Read this before presenting it as production experience.
+
+## Data
+
+- Windows cases are archived replays from earlier lab runs. Raw Sysmon event
+  bodies are not stored for every case, so some process trees are rebuilt from
+  the persisted behaviour records.
+- Linux cases were recorded live on this machine.
+- The lab bundle can restore the dataset without the original Docker volume.
+- Kibana alert counts are historical plus a small live feed from the Windows
+  VM; they are not a production alert stream.
+
+## Scope
+
+- Single tenant, single lab environment. No multi-client separation.
+- No real containment: no host isolation, no firewall change, no EDR response
+  action. Containment steps in reports are documented decisions, not executed
+  production actions.
+- No real 24x7 staffing. Shift segments exist in the console to model handover.
+- No email ingestion, no client portal integration beyond osTicket.
+
+## Monitoring and response
+
+- Elasticsearch is a single node with security enabled and HTTP TLS disabled.
+  Cluster health is yellow because replicas cannot be assigned on one node.
+- Detection content is 97 custom rules plus Elastic prebuilt rules. Most
+  prebuilt rules are disabled on purpose.
+- Alert noise exists: the live Windows VM generated 64 alerts in about an
+  hour from benign maintenance scripts. Tuning is a known next step.
+- No measured MTTA, MTTR or SLA history yet. The data sources are there; the
+  reporting is not.
+
+## Documentation
+
+- IR-007 is a legacy report from the early automatic-ticket design. The current
+  workflow is ticket-first; do not present IR-007 as current.
+- Some older IR/LIR reports describe earlier simulations, not the current
+  14-case dataset.
+
+## How to present it
+
+Say "SOC lab on the Elastic Stack with a custom investigation console and
+osTicket". Do not say "SIEM" or "production SOC".
