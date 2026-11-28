@@ -6,6 +6,7 @@ import { stubBehavior } from "../types"
 // Shape from the actual API response
 export interface ApiNode {
   id: string
+  pid?: string | number | null
   name?: string
   full_path?: string
   cmd?: string
@@ -31,6 +32,7 @@ export interface ApiTreeData {
 interface FlatNode {
   idx: number       // canvas array index
   id: string        // original string id from API
+  pid?: string | number | null
   label: string
   sub: string
   x: number
@@ -130,8 +132,11 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
     flatNodes.push({
       idx: myIdx,
       id: node.id,
+      pid: node.pid,
       label: node.name || "unknown",
-      sub: "pid " + node.id + (node.cmd ? " | " + node.cmd.replace(/^["\s]*/g, "").slice(0, 20) : ""),
+      // Linux nodes are linked by entity_id; show the real OS pid instead.
+      sub: "pid " + (node.pid !== undefined && node.pid !== null ? String(node.pid) : node.id) +
+        (node.cmd ? " | " + node.cmd.replace(/^["\s]*/g, "").slice(0, 20) : ""),
       x: 20 + depth * 190,
       y: 20 + myRow * 52,
       hot,
@@ -339,13 +344,15 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       s.selected = id === s.selected ? -1 : id
       if (s.selected >= 0) {
         const n = flatNodes[s.selected]
-        const nodePid = parseInt(n.id)
         // Raw API node for this flat node - carries cmd/full_path/ts.
         const raw = (treeData?.nodes || []).find(x => x.id === n.id)
+        const pidSource = raw && raw.pid !== undefined && raw.pid !== null ? raw.pid : n.id
+        const parsedPid = parseInt(String(pidSource), 10)
+        const nodePid = Number.isNaN(parsedPid) ? null : parsedPid
         // Try to match clicked node PID to a real behavior doc
         const matched = behaviors.find(b => {
           const bpid = b.pid ?? b.process_pid
-          return bpid !== undefined && parseInt(String(bpid)) === nodePid
+          return nodePid !== null && bpid !== undefined && parseInt(String(bpid)) === nodePid
         }) || (() => {
           // Fallback: match by process name. Windows images use backslashes,
           // Linux images use forward slashes ("/usr/bin/bash") - split on
@@ -374,7 +381,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
           // (full_path / cmd / ts live on the API node, not the flat node)
           // so the Intel panel can show the observed process details.
           setSelectedBehavior(stubBehavior({
-            pid: nodePid,
+            pid: nodePid ?? undefined,
             process_name: n.label,
             command_line: raw?.cmd || undefined,
             image: raw?.full_path || undefined,

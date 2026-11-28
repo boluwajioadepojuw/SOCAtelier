@@ -9,7 +9,7 @@ Four stages only:
 
 Output contract (locked):
 {
-  "nodes": [{"id": str, "name": str, "full_path": str, "cmd": str, "ts": str, "ppid": str}],
+  "nodes": [{"id": str, "pid": str|int|null, "name": str, "full_path": str, "cmd": str, "ts": str, "ppid": str}],
   "edges": [{"source": str, "target": str}],
   "root": str | null,
   "node_count": int,
@@ -166,6 +166,7 @@ def build_pid_map(hits: list) -> dict:
 
         pid_map[pid] = {
             "id":        pid,
+            "pid":       pid,
             "name":      name,
             "full_path": raw_image,
             "cmd":       cmd,
@@ -486,7 +487,9 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
                 "process.name",
                 "process.executable",
                 "process.args",
+                "process.pid",
                 "process.entity_id",
+                "process.parent.pid",
                 "process.parent.entity_id",
                 "process.parent.name",
                 "@timestamp"
@@ -532,7 +535,8 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
             ts_dt = datetime.min.replace(tzinfo=timezone.utc)
 
         pid_map[eid] = {
-            "id":        eid,
+            "id":        eid,                     # linking key (entity_id)
+            "pid":       proc.get("pid"),         # real OS pid for display
             "name":      name,
             "full_path": full_path,
             "cmd":       cmd,
@@ -559,6 +563,7 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
             stub_ids.add(pp)
             pid_map[pp] = {
                 "id":        pp,
+                "pid":       None,
                 "name":      node.get("pp_name") or "unknown",
                 "full_path": "scenario-shell (parent not captured)",
                 "cmd":       "",
