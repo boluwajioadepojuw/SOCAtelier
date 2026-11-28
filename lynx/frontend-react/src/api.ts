@@ -2,10 +2,17 @@ import type { Case, Behavior, Action, HuntTemplate } from './types'
 
 const BASE = '/api'
 
+async function apiError(res: Response, data: { ok?: boolean; error?: string; detail?: string; problems?: string[] }): Promise<Error> {
+  const parts = [data.error || data.detail || ("HTTP " + res.status)]
+  if (Array.isArray(data.problems) && data.problems.length) parts.push("Missing: " + data.problems.join(", "))
+  return new Error(parts.join(". "))
+}
+
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`)
   const data = await res.json()
-  if (!data.ok) throw new Error(data.error || data.detail || 'API error')
+  if (!data.ok) throw await apiError(res, data)
   return data as T
 }
 

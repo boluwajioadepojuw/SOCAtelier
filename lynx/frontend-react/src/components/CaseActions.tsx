@@ -104,14 +104,20 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
   }
 
   async function saveEscalation() {
-    if (!summary.trim()) { setError("Summary is required."); return }
+    const findingsLines = lines(findings)
+    const ruledOutLines = lines(ruledOut)
+    const evidenceLines = lines(evidence)
+    if (summary.trim().length < 10) { setError("Summary is required (at least 10 characters)."); return }
+    if (!findingsLines.length) { setError("Add at least one finding."); return }
+    if (!ruledOutLines.length) { setError("Add at least one ruled-out item."); return }
+    if (!evidenceLines.length) { setError("Add at least one evidence item."); return }
     setBusy(true); setError(null)
     try {
       await escalateCase(selectedCase.case_id, {
         summary: summary.trim(),
-        findings: lines(findings),
-        ruled_out: lines(ruledOut),
-        evidence: lines(evidence),
+        findings: findingsLines,
+        ruled_out: ruledOutLines,
+        evidence: evidenceLines,
         actor: getAnalyst(),
       })
       setSelectedCase({ ...selectedCase, status: "ESCALATED" })
@@ -204,16 +210,16 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
 
             {dialog === "escalate" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <label style={{ fontSize: 11, color: "var(--t2)" }}>Summary</label>
+                <label style={{ fontSize: 11, color: "var(--t2)" }}>Summary *</label>
                 <textarea value={summary} onChange={e => setSummary(e.target.value)} rows={2}
                   placeholder="One paragraph: what happened on this host" style={{ ...inputStyle, resize: "vertical" }} />
-                <label style={{ fontSize: 11, color: "var(--t2)" }}>Findings (one per line)</label>
+                <label style={{ fontSize: 11, color: "var(--t2)" }}>Findings (one per line) *</label>
                 <textarea value={findings} onChange={e => setFindings(e.target.value)} rows={3}
                   placeholder="Registry run key written by powershell" style={{ ...inputStyle, resize: "vertical" }} />
-                <label style={{ fontSize: 11, color: "var(--t2)" }}>Ruled out (one per line)</label>
+                <label style={{ fontSize: 11, color: "var(--t2)" }}>Ruled out (one per line) *</label>
                 <textarea value={ruledOut} onChange={e => setRuledOut(e.target.value)} rows={2}
                   placeholder="Monitoring agent activity is expected on this host" style={{ ...inputStyle, resize: "vertical" }} />
-                <label style={{ fontSize: 11, color: "var(--t2)" }}>Evidence (one per line)</label>
+                <label style={{ fontSize: 11, color: "var(--t2)" }}>Evidence (one per line) *</label>
                 <textarea value={evidence} onChange={e => setEvidence(e.target.value)} rows={2}
                   placeholder="Process tree: cmd.exe -> splunk.exe -> btool.exe" style={{ ...inputStyle, resize: "vertical" }} />
               </div>

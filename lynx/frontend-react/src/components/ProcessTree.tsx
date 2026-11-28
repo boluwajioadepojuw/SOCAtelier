@@ -171,7 +171,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
     dragging: false, lastX: 0, lastY: 0,
     hovered: -1, selected: -1,
   })
-  const { setSelectedBehavior, setHoveredNodeId } = useLynx()
+  const { setSelectedBehavior } = useLynx()
 
   // No demo fallback. If treeData is missing or empty, graph is null.
   const graph = useMemo(() => (treeData ? buildGraph(treeData) : null), [treeData])
@@ -197,16 +197,19 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
     const s = stateRef.current
     ctx.clearRect(0, 0, canvas.width, canvas.height)
 
+    const parentByChild = new Map<number, number>()
+    edges.forEach(e => parentByChild.set(e.b, e.a))
+
     function getPath(nodeIdx: number): Set<number> {
       const path = new Set<number>()
       if (nodeIdx < 0) return path
       path.add(nodeIdx)
       let cur = nodeIdx
-      while (true) {
-        const e = edges.find(e => e.b === cur)
-        if (!e) break
-        path.add(e.a)
-        cur = e.a
+      while (parentByChild.has(cur)) {
+        const next = parentByChild.get(cur)!
+        if (path.has(next)) break
+        path.add(next)
+        cur = next
       }
       return path
     }
@@ -243,7 +246,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       const alpha = !hasActive ? 1 : inPath ? 1 : 0.45
 
       ctx.globalAlpha = alpha
-      if (n.hot && inPath) {
+      if (n.hot && inPath && flatNodes.length <= 80) {
         ctx.shadowColor = "rgba(180,35,24,0.18)"
         ctx.shadowBlur = 12 * s.scale
       }
@@ -266,6 +269,16 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       ctx.globalAlpha = 1
     })
   }, [flatNodes, edges])
+
+  // Coalesce mousemove/drag/wheel repaints into one frame.
+  const rafRef = useRef<number | null>(null)
+  const scheduleDraw = useCallback(() => {
+    if (rafRef.current !== null) return
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null
+      draw()
+    })
+  }, [draw])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -299,13 +312,14 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       if (s.dragging) {
         s.panX += mx - s.lastX; s.panY += my - s.lastY
         s.lastX = mx; s.lastY = my
-        draw(); return
+        scheduleDraw(); return
       }
       const id = nodeAt(mx, my)
       if (id !== s.hovered) {
+        // Hover stays local to the canvas: it used to live in the global
+        // context and re-render the whole console on every mouse move.
         s.hovered = id
-        setHoveredNodeId(id >= 0 ? parseInt(flatNodes[id].id) : null)
-        draw()
+        scheduleDraw()
       }
     }
 
@@ -382,7 +396,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       s.panX = mx - (mx - s.panX) * f
       s.panY = my - (my - s.panY) * f
       s.scale = Math.min(2.5, Math.max(0.3, s.scale * f))
-      draw()
+      scheduleDraw()
     }
 
     canvas.addEventListener("mousemove", onMove)
@@ -392,6 +406,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
     window.addEventListener("mouseup", onUp)
 
     return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
       ro.disconnect()
       canvas.removeEventListener("mousemove", onMove)
       canvas.removeEventListener("mousedown", onDown)
@@ -399,7 +414,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       canvas.removeEventListener("wheel", onWheel)
       window.removeEventListener("mouseup", onUp)
     }
-  }, [draw, flatNodes, behaviors, treeData, setHoveredNodeId, setSelectedBehavior])
+  }, [draw, scheduleDraw, flatNodes, behaviors, treeData, setSelectedBehavior])
 
   const zoomTo = (f: number) => {
     const canvas = canvasRef.current
