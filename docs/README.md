@@ -17,7 +17,9 @@ actually writes during and after a shift.
 
 | Example | Based on |
 |---|---|
+| [CASE-CLOSEOUT-CASE-002](examples/CASE-CLOSEOUT-CASE-002.md) | closed false positive, ticket 212929 |
 | [CASE-CLOSEOUT-CASE-003](examples/CASE-CLOSEOUT-CASE-003.md) | closed duplicate case, ticket 703195 |
+| [CASE-CLOSEOUT-CASE-010](examples/CASE-CLOSEOUT-CASE-010.md) | closed true positive, ticket 503645 |
 | [SHIFT-HANDOVER-2026-11-28](examples/SHIFT-HANDOVER-2026-11-28.md) | lab queue state on 28/11/2026 |
 | [DAILY-REPORT-2026-11-28](examples/DAILY-REPORT-2026-11-28.md) | lab counters on 28/11/2026 |
 
