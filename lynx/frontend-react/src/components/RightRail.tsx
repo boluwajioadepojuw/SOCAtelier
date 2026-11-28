@@ -1,11 +1,13 @@
+import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
 // fetchNetworkContext now imported from api.ts - single source of truth.
-import { fetchBriefing, fetchCases, fetchCaseSummary, fetchNetworkContext, fetchSimilarCases } from "../api"
+import { fetchBriefing, fetchCaseBehaviors, fetchCases, fetchCaseSummary, fetchNetworkContext, fetchSimilarCases } from "../api"
 import WorkflowPanel from "./WorkflowPanel"
 import type { NetworkEvent, SuricataAlert } from "../types"
 
 const TABS = ["Intel", "Entities", "Actions"]
+const SEVERITY_WEIGHT: Record<string, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 }
 
 interface BriefingData {
   briefing?: { summary: string; next_steps: string[]; escalate: boolean }
@@ -78,7 +80,7 @@ function BriefingPanel({ data }: { data: BriefingData | undefined }) {
 }
 
 export default function RightRail() {
-  const { selectedCase, selectedBehavior, activeRailTab, setActiveRailTab, setSelectedCase } = useLynx()
+  const { selectedCase, selectedBehavior, setSelectedBehavior, activeRailTab, setActiveRailTab, setSelectedCase, setActiveView, setHuntPivot } = useLynx()
 
   const briefQuery = useQuery({
     queryKey: ["brief", selectedBehavior?.behavior_id],
@@ -103,6 +105,52 @@ export default function RightRail() {
     retry: false,
   })
 
+  const behaviorsQuery = useQuery({
+    queryKey: ["behaviors", selectedCase?.case_id],
+    queryFn: () => fetchCaseBehaviors(selectedCase!.case_id),
+    enabled: !!selectedCase && (activeRailTab === 0 || activeRailTab === 1),
+    staleTime: 30000,
+  })
+  const behaviors = useMemo(() => behaviorsQuery.data || [], [behaviorsQuery.data])
+
+  const topBehaviors = useMemo(() => [...behaviors]
+    .sort((a, b) =>
+      (SEVERITY_WEIGHT[(b.severity || "").toUpperCase()] || 0) - (SEVERITY_WEIGHT[(a.severity || "").toUpperCase()] || 0) ||
+      (b.priority_score || 0) - (a.priority_score || 0) ||
+      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+    .slice(0, 4), [behaviors])
+
+  const entities = useMemo(() => {
+    const hosts = new Set<string>()
+    const users = new Set<string>()
+    const techs = new Set<string>()
+    const processes = new Map<string, { count: number; behavior?: typeof behaviors[number] }>()
+    for (const b of behaviors) {
+      if (b.host) hosts.add(b.host)
+      if (b.user) users.add(b.user)
+      if (b.mitre_technique) techs.add(b.mitre_technique)
+      const raw = b.image || b.process_name || ""
+      const name = raw.split(/[\\/]/).pop() || ""
+      const agentNoise = /^splunk|^btool|^elastic|^winlogbeat|^filebeat|^metricbeat/i.test(name)
+      if (name && !agentNoise) {
+        const cur = processes.get(name) || { count: 0, behavior: b }
+        cur.count += 1
+        processes.set(name, cur)
+      }
+    }
+    return {
+      hosts: [...hosts],
+      users: [...users],
+      techniques: [...techs],
+      processes: [...processes.entries()].sort((a, b) => b[1].count - a[1].count).slice(0, 8),
+    }
+  }, [behaviors])
+
+  const huntHost = (host: string) => {
+    setHuntPivot({ templateId: "HT-01", params: { host }, label: "Pivot: host " + host, sourceCase: selectedCase?.case_id })
+    setActiveView("hunt")
+  }
+
   const networkQuery = useQuery({
     queryKey: ["network_context", selectedBehavior?.behavior_id],
     queryFn: () => fetchNetworkContext(selectedBehavior!.behavior_id),
@@ -113,7 +161,7 @@ export default function RightRail() {
 
   return (
     <div style={{
-      width: 218, flexShrink: 0, background: "var(--bg1)",
+      width: 244, flexShrink: 0, background: "var(--bg1)",
       display: "flex", flexDirection: "column", overflow: "hidden",
       borderLeft: "1px solid var(--ln)",
     }}>
@@ -193,8 +241,25 @@ export default function RightRail() {
                   {summaryQuery.data}
                 </div>
                 <div style={{ marginTop: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)" }}>
-                  Click a process node to get the behavior briefing.
+                  Click a process node, or open a behaviour below.
                 </div>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", margin: "10px 0 5px" }}>
+                  Top behaviours
+                </div>
+                {topBehaviors.map(b => (
+                  <button key={b.behavior_id} onClick={() => setSelectedBehavior(b)}
+                    title="Open the briefing for this behaviour"
+                    style={{ display: "block", width: "100%", textAlign: "left", marginBottom: 4, padding: "5px 7px",
+                      background: "var(--bg3)", border: "1px solid var(--ln)", borderRadius: 3, cursor: "pointer" }}>
+                    <span style={{ fontSize: 10, color: (SEVERITY_WEIGHT[(b.severity || "").toUpperCase()] || 0) >= 3 ? "var(--red)" : "var(--t3)", fontFamily: "var(--mono)" }}>
+                      {b.severity || "?"}
+                    </span>
+                    <span style={{ fontSize: 11, color: "var(--t1)", marginLeft: 6 }}>{b.description || b.profile}</span>
+                    <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginTop: 2 }}>
+                      {(b.image || b.process_name || "").split(/[\\/]/).pop()} | {b.host}
+                    </div>
+                  </button>
+                ))}
               </>
             ) : selectedBehavior ? (
               // Stub node (no behavior record matched) - show the raw
@@ -290,7 +355,59 @@ export default function RightRail() {
                 marginTop: 10, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t3)",
                 lineHeight: 1.5, padding: "6px 8px", background: "var(--bg3)", borderRadius: 3,
               }}>
-                Click a process node in the tree to load network context.
+                Pick a process below or a node in the tree to load network context.
+              </div>
+            )}
+
+            {entities.processes.length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", marginBottom: 4 }}>Processes</div>
+                {entities.processes.map(([name, info]) => (
+                  <button key={name} onClick={() => info.behavior && setSelectedBehavior(info.behavior)}
+                    title="Pin this process and load its network context"
+                    style={{ display: "flex", justifyContent: "space-between", gap: 6, width: "100%", textAlign: "left",
+                      marginBottom: 3, padding: "3px 6px", background: "var(--bg3)", border: "1px solid var(--ln)",
+                      borderRadius: 2, cursor: "pointer" }}>
+                    <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span>
+                    <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>{info.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {entities.hosts.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", marginBottom: 4 }}>Hosts</div>
+                {entities.hosts.map(host => (
+                  <div key={host} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
+                    <span style={{ flex: 1, fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{host}</span>
+                    <button onClick={() => huntHost(host)} title="Hunt this host"
+                      style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--teal)", background: "transparent",
+                        border: "1px solid var(--teal3)", borderRadius: 2, padding: "1px 6px", cursor: "pointer" }}>hunt</button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {entities.users.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", marginBottom: 4 }}>Users</div>
+                {entities.users.map(u => (
+                  <div key={u} style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", marginBottom: 2 }}>{u}</div>
+                ))}
+              </div>
+            )}
+
+            {entities.techniques.length > 0 && (
+              <div style={{ marginTop: 8 }}>
+                <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", marginBottom: 4 }}>MITRE</div>
+                <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                  {entities.techniques.slice(0, 8).map(t => (
+                    <a key={t} href={"https://attack.mitre.org/techniques/" + t.replace(".", "/")} target="_blank" rel="noreferrer"
+                      style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--teal)", textDecoration: "none",
+                        border: "1px solid var(--teal3)", borderRadius: 2, padding: "1px 5px" }}>{t}</a>
+                  ))}
+                </div>
               </div>
             )}
 
