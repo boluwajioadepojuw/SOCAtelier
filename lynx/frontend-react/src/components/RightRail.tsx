@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
 // fetchNetworkContext now imported from api.ts - single source of truth.
@@ -81,6 +81,14 @@ function BriefingPanel({ data }: { data: BriefingData | undefined }) {
 
 export default function RightRail() {
   const { selectedCase, selectedBehavior, setSelectedBehavior, activeRailTab, setActiveRailTab, setSelectedCase, setActiveView, setHuntPivot } = useLynx()
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Jump to the top whenever the panel content changes (observed process ->
+  // detection briefing, tab switch), otherwise the new content appears above
+  // the current scroll position and looks like nothing happened.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }, [selectedBehavior?.behavior_id, selectedBehavior?.process_name, activeRailTab])
 
   const briefQuery = useQuery({
     queryKey: ["brief", selectedBehavior?.behavior_id],
@@ -191,7 +199,7 @@ export default function RightRail() {
         ))}
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "10px 12px" }}>
+      <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", padding: "10px 12px" }}>
 
         {activeRailTab === 0 && (
           <>
@@ -298,6 +306,11 @@ export default function RightRail() {
                   </div>
                 ))}
                 {nearestBehavior && (
+                  <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", marginTop: 10, marginBottom: 4 }}>
+                    Closest detected behaviour in this case
+                  </div>
+                )}
+                {nearestBehavior && (
                   <button
                     onClick={() => setSelectedBehavior(nearestBehavior.behavior)}
                     title="Open the closest detected behaviour in time"
@@ -306,8 +319,8 @@ export default function RightRail() {
                       background: "var(--bg3)", border: "1px solid var(--teal3)", borderRadius: 3,
                       cursor: "pointer", fontSize: 11, color: "var(--teal)",
                     }}>
-                    Nearest detection: {nearestBehavior.behavior.profile || nearestBehavior.behavior.description}
-                    {" (" + Math.round(nearestBehavior.delta / 1000) + "s away) →"}
+                    Open nearest detection: {nearestBehavior.behavior.profile || nearestBehavior.behavior.description}
+                    {" (" + Math.round(nearestBehavior.delta / 1000) + "s away) → opens its briefing above"}
                   </button>
                 )}
               </div>

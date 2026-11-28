@@ -1,0 +1,41 @@
+<!doctype html><html><body style="margin:0">
+<div id="out" style="position:fixed;inset:0;z-index:99;background:#fff;overflow:auto;padding:12px;font:12px/1.5 monospace;white-space:pre-wrap"></div>
+<iframe id="f" src="/" style="width:1440px;height:840px;border:0"></iframe>
+<img src="http://127.0.0.1:9973/slow.png" style="display:none">
+<script>
+var f = document.getElementById('f');
+var out = document.getElementById('out');
+var steps = [];
+function clickCanvas(d, x, y) {
+  var c = d.querySelector('canvas');
+  if (!c) return;
+  ['mousedown','mouseup','click'].forEach(function (t) {
+    c.dispatchEvent(new MouseEvent(t, {bubbles:true, cancelable:true, view:d.defaultView, clientX:x, clientY:y}));
+  });
+}
+function intelText(d) {
+  var t = d.body.innerText || "";
+  var i = t.indexOf("INTEL");
+  return i >= 0 ? t.slice(i, i + 700) : "(no INTEL panel)";
+}
+f.addEventListener('load', function () {
+  var d = f.contentDocument;
+  setTimeout(function () {
+    var s = [].slice.call(d.querySelectorAll('span')).filter(function (x) { return x.textContent.trim() === 'CASE-011'; })[0];
+    if (s) s.dispatchEvent(new MouseEvent('click', {bubbles:true,cancelable:true,view:d.defaultView}));
+  }, 700);
+  setTimeout(function () { clickCanvas(d, 578, 232); }, 1700);       // smss card
+  setTimeout(function () {
+    var b = [].slice.call(d.querySelectorAll('button')).filter(function (x) { return x.textContent.trim() === 'intel panel'; })[0];
+    if (b) b.click();
+  }, 2600);
+  setTimeout(function () { steps.push("BEFORE:\n" + intelText(d)); }, 3400);
+  setTimeout(function () {
+    var b = [].slice.call(d.querySelectorAll('button')).filter(function (x) { return x.textContent.indexOf('Nearest detection') >= 0; })[0];
+    steps.push("nearest button found: " + (!!b) + (b ? " | text: " + b.textContent.trim() : ""));
+    if (b) b.click();
+  }, 3800);
+  setTimeout(function () { steps.push("AFTER:\n" + intelText(d)); }, 5200);
+  setTimeout(function () { out.textContent = steps.join("\n\n"); }, 5600);
+});
+</script></body></html>
