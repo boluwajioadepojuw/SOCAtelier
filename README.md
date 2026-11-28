@@ -76,7 +76,8 @@ sequenceDiagram
 
 - 97 Sysmon detection rules mapped to MITRE ATT&CK
   (detection-rules/lynx-detection-rules.ndjson)
-- 29 Sigma rules, portable versions of the same detections (sigma-rules/)
+- 29 Sigma rules, portable versions of the same detections (sigma-rules/),
+  checked in CI by [SigScope](https://github.com/boluwajioadepojuw/SigScope): ATT&CK coverage gate + backlog artifact
 - detections exercised with Atomic Red Team runs
 - Splunk detections exercised end to end: datasets/splunk-replay/ replays
   real Mordor Windows captures (plus a labeled 4625 burst) through the
@@ -141,7 +142,7 @@ views, saved searches, snapshots and retention.
 
 ## Related projects
 
-- [SigScope](https://github.com/boluwajioadepojuw/SigScope) - ATT&CK coverage gate for the Sigma rules in sigma-rules/
+- [SigScope](https://github.com/boluwajioadepojuw/SigScope) - ATT&CK coverage gate for the Sigma rules in sigma-rules/ (runs in this repo's CI)
 - [SplunkHarbor](https://github.com/boluwajioadepojuw/SplunkHarbor) - Splunk ingestion lab for the same Windows telemetry
 - [IocVerdict](https://github.com/boluwajioadepojuw/IocVerdict) - IOC enrichment for the indicators these cases surface
 - [DomainSieve](https://github.com/boluwajioadepojuw/DomainSieve) - NRD feed to Suricata rules on the gateway

@@ -50,3 +50,36 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: lynx/frontend-react
+  sigma-coverage:
+    name: Sigma coverage (SigScope)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout SigScope
+        uses: actions/checkout@v4
+        with:
+          repository: boluwajioadepojuw/SigScope
+          ref: v0.9.0
+          path: sigscope
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install SigScope
+        run: pip install -e sigscope
+      - name: Sigma coverage gate (ATT&CK coverage of sigma-rules/)
+        run: |
+          mkdir -p out
+          sig-scope sigma-rules/ \
+            --html out/sigma-coverage.html \
+            --json out/sigma-summary.json \
+            --gaps out/sigma-gaps.md \
+            --backlog out/sigma-backlog.md \
+            --queries out/sigma-queries.md \
+            --badge out/sigma-badge.svg \
+            --min-coverage 60 --strict
+      - name: Upload Sigma coverage artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sigma-coverage
+          path: out/
