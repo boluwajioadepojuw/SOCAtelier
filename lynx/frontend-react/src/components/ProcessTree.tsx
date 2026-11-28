@@ -507,10 +507,38 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       const pidSource = raw && raw.pid !== undefined && raw.pid !== null ? raw.pid : n.id
       const parsedPid = parseInt(String(pidSource), 10)
       const nodePid = Number.isNaN(parsedPid) ? null : parsedPid
-      const matched = behaviors.find(b => {
-        const bpid = b.pid ?? b.process_pid
-        return nodePid !== null && bpid !== undefined && parseInt(String(bpid)) === nodePid
-      })
+      // Match a clicked node to a detection behaviour:
+      //   1. same PID (only when the archived behaviour carries one)
+      //   2. same process image name, closest timestamp (archived replays have
+      //      no PID, so this is the normal path)
+      //   3. same command line (last resort)
+      const matched = (() => {
+        const byPid = behaviors.find(b => {
+          const bpid = b.pid ?? b.process_pid
+          return nodePid !== null && bpid !== undefined && parseInt(String(bpid)) === nodePid
+        })
+        if (byPid) return byPid
+
+        const label = n.label.toLowerCase()
+        const candidates = behaviors.filter(b => {
+          const rawImg = (b.image || b.process_name || "").toLowerCase()
+          const bname = rawImg.split(/[\\/]/).pop()
+          return bname && bname === label
+        })
+        const ref = raw?.ts ? new Date(raw.ts).getTime() : NaN
+        if (candidates.length) {
+          if (Number.isNaN(ref)) return candidates[0]
+          return [...candidates].sort((a, b) =>
+            Math.abs(new Date(a.timestamp || 0).getTime() - ref) -
+            Math.abs(new Date(b.timestamp || 0).getTime() - ref))[0]
+        }
+
+        const cmd = (raw?.cmd || "").trim()
+        if (cmd) {
+          return behaviors.find(b => (b.command_line || "").trim() === cmd)
+        }
+        return undefined
+      })()
       if (matched) {
         setSelectedBehavior(matched)
       } else {
