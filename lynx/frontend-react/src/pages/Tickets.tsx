@@ -62,13 +62,17 @@ export default function Tickets() {
       <div style={{ background: "var(--bg1)", border: "1px solid var(--ln2)", borderRadius: 4, padding: "10px 14px", margin: "0 0 12px" }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: "var(--t1)", marginBottom: 4 }}>How ticketing works here</div>
         <div style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.7 }}>
-          Lynx does not create tickets by itself. You choose a case that deserves one and click <b>open ticket</b> in its row
-          (or use the case view: intel panel &rarr; Actions &rarr; Open osTicket ticket). Lynx then stores the ticket number
-          on the case. The ticket itself &mdash; assignment, agent, replies, status &mdash; lives in osTicket.
+          You choose a case that deserves a ticket and click <b>open ticket</b> in its row
+          (or use the case view: intel panel &rarr; Actions &rarr; Open osTicket ticket). Lynx stores the ticket number
+          on the case; the ticket itself (assignment, agent, replies, SLA, status) lives in osTicket.
           <br />
-          <b>To assign a ticket:</b> open the osTicket queue, log in as <code>ostadmin</code>, open the ticket, then use
-          <b> Assign</b> in the ticket view to pick an Agent or Team. Case ownership (the owner column in Lynx) is a different
-          thing from ticket assignment.
+          The osTicket help desk is configured like a real SOC service desk: departments <b>SOC - Tier 1</b>,
+          <b>SOC - Tier 2</b> and <b>NOC - Network Operations</b>; help topics for phishing, malware, access and availability;
+          SLA plans P1 to P4; canned responses for acknowledgement, escalation and closure.
+          <br />
+          <b>To assign a ticket:</b> open the osTicket queue, log in as an analyst (for example <code>badepoju</code> or
+          <code>gfontana</code>), open the ticket and use <b>Assign</b> to pick an Agent or Team. Case ownership in Lynx is
+          separate from ticket assignment.
         </div>
       </div>
       {msg && (
