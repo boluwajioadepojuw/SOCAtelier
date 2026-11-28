@@ -151,6 +151,20 @@ export default function RightRail() {
     setActiveView("hunt")
   }
 
+  const nearestBehavior = useMemo(() => {
+    if (!selectedBehavior || selectedBehavior.behavior_id || !selectedBehavior.timestamp || behaviors.length === 0) return null
+    const ref = new Date(selectedBehavior.timestamp).getTime()
+    if (isNaN(ref)) return null
+    let best: { behavior: typeof behaviors[number]; delta: number } | null = null
+    for (const b of behaviors) {
+      const t = new Date(b.timestamp || 0).getTime()
+      if (isNaN(t)) continue
+      const delta = Math.abs(t - ref)
+      if (!best || delta < best.delta) best = { behavior: b, delta }
+    }
+    return best
+  }, [selectedBehavior, behaviors])
+
   const networkQuery = useQuery({
     queryKey: ["network_context", selectedBehavior?.behavior_id],
     queryFn: () => fetchNetworkContext(selectedBehavior!.behavior_id),
@@ -183,8 +197,13 @@ export default function RightRail() {
           <>
             {selectedBehavior && !selectedBehavior.behavior_id && (
               <div style={{ fontSize: 10, color: "var(--t3)", fontFamily: "var(--mono)", marginTop: 8, lineHeight: 1.6 }}>
-                <div style={{ color: "var(--t2)", marginBottom: 4 }}>{selectedBehavior.process_name}</div>
-                <div>No behavior record matched this process. This node was observed in the raw Sysmon window but was not flagged by the detection engine.</div>
+                <div style={{ color: "var(--t2)", marginBottom: 4 }}>{selectedBehavior.process_name} — observed process</div>
+                <div style={{ marginBottom: 6 }}>
+                  This process appeared in the telemetry window, but <b>no detection behaviour is attached to it</b>.
+                  That is normal for system/ancestor processes (for example smss, services, VBoxService).
+                  Only red / blue / purple nodes carry a detector behaviour.
+                </div>
+                <div>Its raw command line and timestamp are shown below.</div>
               </div>
             )}
 
@@ -278,6 +297,19 @@ export default function RightRail() {
                     <span style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t1)", wordBreak: "break-all" }}>{String(v)}</span>
                   </div>
                 ))}
+                {nearestBehavior && (
+                  <button
+                    onClick={() => setSelectedBehavior(nearestBehavior.behavior)}
+                    title="Open the closest detected behaviour in time"
+                    style={{
+                      marginTop: 8, width: "100%", textAlign: "left", padding: "5px 7px",
+                      background: "var(--bg3)", border: "1px solid var(--teal3)", borderRadius: 3,
+                      cursor: "pointer", fontSize: 11, color: "var(--teal)",
+                    }}>
+                    Nearest detection: {nearestBehavior.behavior.profile || nearestBehavior.behavior.description}
+                    {" (" + Math.round(nearestBehavior.delta / 1000) + "s away) →"}
+                  </button>
+                )}
               </div>
             ) : (
               <div style={{ fontSize: 10, color: "var(--t3)", marginTop: 10 }}>
