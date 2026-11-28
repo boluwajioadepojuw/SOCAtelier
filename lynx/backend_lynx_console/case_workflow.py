@@ -240,6 +240,41 @@ def compute_priority(impact, urgency):
     return None
 
 
+SEVERITY_TO_URGENCY = {
+    "CRITICAL": "HIGH", "HIGH": "HIGH", "MEDIUM": "MEDIUM", "LOW": "LOW",
+}
+CRITICALITY_TO_IMPACT = {
+    "critical": "HIGH", "high": "HIGH", "medium": "MEDIUM",
+    "low": "LOW", "unknown": "LOW",
+}
+
+
+def proposed_priority(case, assets=None):
+    """Priority the process proposes before the analyst classifies the ticket.
+
+    impact comes from asset criticality, urgency from detection severity.
+    The analyst confirms or changes this during ticket classification.
+    """
+    case = case or {}
+    grouped = case.get("grouped_by") or {}
+    host = ((case.get("asset") or {}).get("host")
+            or grouped.get("shared_host") or grouped.get("host") or "")
+    asset = asset_for_host(assets or [], host) if host else {}
+    criticality = (case.get("asset_criticality")
+                   or asset.get("criticality") or "unknown").lower()
+    severity = str(case.get("highest_severity") or case.get("severity") or "").upper()
+    impact = CRITICALITY_TO_IMPACT.get(criticality, "LOW")
+    urgency = SEVERITY_TO_URGENCY.get(severity, "MEDIUM")
+    result = compute_priority(impact, urgency) or {
+        "priority": None, "score": None, "response_target_minutes": None}
+    result.update({
+        "impact_basis": impact,
+        "urgency_basis": urgency,
+        "asset_criticality": criticality,
+    })
+    return result
+
+
 def validate_classification(category, impact, urgency):
     """Return (ok, problems). Classification is required before a ticket is opened."""
     problems = []

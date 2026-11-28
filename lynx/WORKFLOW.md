@@ -57,6 +57,15 @@ queue priority is also business-aware now:
 so a noisy case on a lab box no longer outranks a real one on a critical host.
 
 
+## Priority and SLA
+
+Priority is proposed by the process from detection severity x asset
+criticality. The analyst confirms it in the ticket classification or changes
+impact/urgency; a change needs a written reason. The ticket bridge uses the
+confirmed priority, and the matching help topic sets the SLA
+(P1 1h, P2 4h, P3 8h, P4 24h). Without a classification the ticket falls back
+to the severity proposal. Details: [PRIORITY_AND_SLA](../docs/PRIORITY_AND_SLA.md).
+
 ## After the case
 
 The console records the decision. The paperwork that goes with it is in
@@ -65,9 +74,10 @@ The console records the decision. The paperwork that goes with it is in
 - [Case closeout](../docs/templates/CASE_CLOSEOUT.md) for a finished case
 - [Shift handover](../docs/templates/SHIFT_HANDOVER.md) at the end of the shift
 - [Daily operations report](../docs/templates/DAILY_OPERATIONS_REPORT.md)
+- [Priority and SLA](../docs/PRIORITY_AND_SLA.md)
 - [KPI definitions](../docs/KPI.md) (definitions now, measurement next)
 - [Known limitations](../docs/KNOWN_LIMITATIONS.md) before any demo
 
-Worked examples: [closed case](../docs/examples/CASE-CLOSEOUT-CASE-003.md),
+Worked examples: [closed case](../docs/examples/CASE-CLOSEOUT-CASE-002.md),
 [shift handover](../docs/examples/SHIFT-HANDOVER-2026-11-28.md) and
 [daily report](../docs/examples/DAILY-REPORT-2026-11-28.md).

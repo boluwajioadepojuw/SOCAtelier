@@ -13,6 +13,10 @@ Use this after a case is finished. One page, attached to the ticket.
 | Shift | 07-15 / 15-23 / 23-07 |
 | Host / asset | |
 | Severity | |
+| Priority proposed | |
+| Priority decision | CONFIRMED / CHANGED / not recorded |
+| Priority reason (if changed) | |
+| Priority confirmed by / at | |
 | Data origin | live / replay |
 | MITRE technique | |
 
@@ -31,6 +35,7 @@ process, in which time window.
 | Network / NDR | | Cross-layer tab |
 | User context / recent changes | | Ticket notes, user |
 | Similar past cases | | Case queue, intel panel |
+| Priority proposal vs confirmation | | case fields, action log |
 
 ## 3. Decision
 
@@ -58,6 +63,7 @@ If no containment was possible, say so. Do not imply an action was taken.
 ## 6. Ticket closure
 
 - osTicket status: open / closed
+- Ticket priority and SLA:
 - Resolution note written in osTicket: yes / no
 - Linked case and ticket reference:
 

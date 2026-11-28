@@ -182,7 +182,7 @@ def run() -> None:
         f" (2,3,1,'P1 - Critical (1 hour)','Security incidents with confirmed or likely compromise.',{q(NOW)},{q(NOW)}),"
         f" (3,3,4,'P2 - High (4 hours)','High severity detections requiring investigation.',{q(NOW)},{q(NOW)}),"
         f" (4,3,8,'P3 - Medium (8 hours)','Medium severity or single-host findings.',{q(NOW)},{q(NOW)});",
-        "DELETE FROM ost_help_topic WHERE topic_id BETWEEN 12 AND 17;",
+        "DELETE FROM ost_help_topic WHERE topic_id BETWEEN 12 AND 21;",
         "UPDATE ost_help_topic SET topic='General question', dept_id=1, priority_id=2, sla_id=1, team_id=1, ispublic=1, flags=2 WHERE topic_id=1;",
         "UPDATE ost_help_topic SET topic='Feedback', dept_id=1, priority_id=2, sla_id=1, team_id=0, ispublic=1, flags=2 WHERE topic_id=2;",
         "UPDATE ost_help_topic SET topic='Phishing report', dept_id=1, priority_id=3, sla_id=3, team_id=1, ispublic=1, flags=2 WHERE topic_id=10;",
@@ -193,7 +193,11 @@ def run() -> None:
         f" (14,0,1,0,2,0,3,3,0,3,2,0,0,0,'Network availability',NULL,'Outage, latency or connectivity incident handled by NOC.',{q(NOW)},{q(NOW)}),"
         f" (15,0,0,0,2,0,2,4,0,2,3,0,0,0,'Escalated investigation',NULL,'Tier 1 confirmed the alert and escalated it.',{q(NOW)},{q(NOW)}),"
         f" (16,0,1,0,2,0,2,4,0,2,1,0,0,0,'Change request',NULL,'Planned change or maintenance window request.',{q(NOW)},{q(NOW)}),"
-        f" (17,0,0,0,2,0,3,1,0,1,3,0,0,0,'Security alert triage',NULL,'Lynx detection ticket for Tier 1 triage.',{q(NOW)},{q(NOW)});",
+        f" (17,0,0,0,2,0,3,1,0,1,3,0,0,0,'Security alert triage',NULL,'Lynx detection ticket for Tier 1 triage.',{q(NOW)},{q(NOW)}),"
+        f" (18,0,0,0,2,0,3,1,0,1,2,0,0,0,'Security alert triage P1',NULL,'Tier 1 ticket with P1 SLA (1 hour).',{q(NOW)},{q(NOW)}),"
+        f" (19,0,0,0,2,0,3,1,0,1,3,0,0,0,'Security alert triage P2',NULL,'Tier 1 ticket with P2 SLA (4 hours).',{q(NOW)},{q(NOW)}),"
+        f" (20,0,0,0,2,0,3,1,0,1,4,0,0,0,'Security alert triage P3',NULL,'Tier 1 ticket with P3 SLA (8 hours).',{q(NOW)},{q(NOW)}),"
+        f" (21,0,0,0,2,0,3,1,0,1,1,0,0,0,'Security alert triage P4',NULL,'Tier 1 ticket with P4 SLA (24 hours).',{q(NOW)},{q(NOW)});",
     ]
     pw = php_hash(PASSWORD)
     stmts += [

@@ -79,9 +79,15 @@ def open_cases_without_ticket(limit=20):
 
 REQUESTER_NAME = "Lynx Detection"
 REQUESTER_EMAIL = "detections@lynxsoc.local"
-TICKET_TOPIC_ID = int(os.environ.get("OSTICKET_TOPIC_ID", "17"))
-
-PRIORITY_BY_SEVERITY = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
+# Each priority has its own osTicket help topic, because the help topic is what
+# carries the SLA. Department and SLA are not free API fields.
+PRIORITY_TOPIC_MAP = {
+    "P1": {"topic": 18, "priority": 4},  # Security alert triage P1 -> P1 SLA 1h
+    "P2": {"topic": 19, "priority": 3},  # Security alert triage P2 -> P2 SLA 4h
+    "P3": {"topic": 20, "priority": 2},  # Security alert triage P3 -> P3 SLA 8h
+    "P4": {"topic": 21, "priority": 1},  # Security alert triage P4 -> P4 SLA 24h
+}
+SEVERITY_TO_PRIORITY = {"CRITICAL": "P1", "HIGH": "P2", "MEDIUM": "P3", "LOW": "P4"}
 TACTIC_TITLES = [
     ("PERSISTENCE", "Persistence activity detected"),
     ("CREDENTIAL_ACCESS", "Possible credential access"),
@@ -116,6 +122,8 @@ def _ticket_body(case, case_id):
         "Security alert from the Lynx detection pipeline",
         "",
         "Case: " + case_id,
+        "Priority: " + _case_priority(case)
+        + (" (analyst confirmed)" if str(case.get("priority") or "").upper() in PRIORITY_TOPIC_MAP else " (severity fallback)"),
         "Severity: " + str(case.get("highest_severity") or "n/a"),
         "Risk score: " + str(case.get("risk_score")),
         "Host: " + host + " (criticality " + str(asset.get("criticality") or "n/a") + ")",
@@ -146,6 +154,15 @@ def _ticket_body(case, case_id):
     return "\n".join(lines)
 
 
+def _case_priority(case):
+    """Use the analyst-confirmed priority if present, else the severity fallback."""
+    confirmed = str(case.get("priority") or "").upper()
+    if confirmed in PRIORITY_TOPIC_MAP:
+        return confirmed
+    severity = str(case.get("highest_severity") or "MEDIUM").upper()
+    return SEVERITY_TO_PRIORITY.get(severity, "P3")
+
+
 def ticket_payload(case_id, case):
     """Build a professional osTicket payload from a Lynx case document.
 
@@ -153,7 +170,8 @@ def ticket_payload(case_id, case):
     priorityId, message, plus the ticket/user form fields (subject, name, email).
     Department and SLA come from the help topic, so they are not sent directly.
     """
-    severity = str(case.get("highest_severity") or "MEDIUM").upper()
+    priority_code = _case_priority(case)
+    mapping = PRIORITY_TOPIC_MAP[priority_code]
     return {
         "alert": "1",
         "autorespond": "0",
@@ -162,8 +180,8 @@ def ticket_payload(case_id, case):
         "email": REQUESTER_EMAIL,
         "subject": _ticket_subject(case, case_id),
         "message": _ticket_body(case, case_id),
-        "topicId": TICKET_TOPIC_ID,
-        "priorityId": PRIORITY_BY_SEVERITY.get(severity, 2),
+        "topicId": mapping["topic"],
+        "priorityId": mapping["priority"],
     }
 
 

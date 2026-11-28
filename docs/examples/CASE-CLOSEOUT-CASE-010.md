@@ -12,6 +12,7 @@
 | Host | win-soc-01 |
 | Severity / risk | MEDIUM / 725 |
 | Data origin | not recorded on the case |
+| Priority confirmation | not recorded (closed before priority confirmation was implemented) |
 | MITRE technique | not recorded |
 
 ## 1. What was alerted

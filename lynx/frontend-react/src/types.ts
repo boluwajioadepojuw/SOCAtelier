@@ -39,6 +39,11 @@ export interface Case {
   impact?: string
   urgency?: string
   priority?: string
+  priority_proposed?: string | null
+  priority_decision?: "CONFIRMED" | "CHANGED" | null
+  priority_reason?: string | null
+  priority_confirmed_by?: string | null
+  priority_confirmed_at?: string | null
   priority_target_minutes?: number
   // Queue context computed by the backend (case_workflow.case_context)
   priority_score?: number

@@ -26,6 +26,23 @@ def test_actions_allowed_after_ticket():
     assert ok and error is None
 
 
+# --- proposed priority -------------------------------------------------------
+def test_proposed_priority_uses_severity_and_asset_criticality():
+    assets = [{"host": "win-soc-01", "criticality": "high"}]
+    case = {"highest_severity": "HIGH", "grouped_by": {"shared_host": "win-soc-01"}}
+    proposal = wf.proposed_priority(case, assets)
+    assert proposal["priority"] == "P1"
+    assert proposal["impact_basis"] == "HIGH"
+    assert proposal["urgency_basis"] == "HIGH"
+
+
+def test_proposed_priority_falls_back_for_unknown_asset():
+    case = {"highest_severity": "LOW", "grouped_by": {"shared_host": "other"}}
+    proposal = wf.proposed_priority(case, [])
+    assert proposal["priority"] == "P4"
+    assert proposal["asset_criticality"] == "unknown"
+
+
 # --- lifecycle ---------------------------------------------------------------
 def test_open_to_investigating_allowed():
     ok, error = wf.validate_transition("OPEN", "INVESTIGATING")

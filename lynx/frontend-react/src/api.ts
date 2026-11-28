@@ -171,9 +171,15 @@ export const fetchCasePlaybook = (caseId: string) =>
 export interface Classification { category: string; impact: string; urgency: string }
 export interface PriorityInfo { priority: string; score: number; response_target_minutes: number }
 
-export const classifyCase = (caseId: string, c: Classification) =>
-  post<{ ok: true; classification: Classification; priority: PriorityInfo }>(
-    `/cases/${caseId}/classify`, c)
+export const classifyCase = (caseId: string, c: Classification, actor?: string, reason?: string) =>
+  post<{
+    ok: true
+    classification: Classification
+    priority: PriorityInfo
+    priority_decision?: string
+    priority_proposed?: { priority: string | null; response_target_minutes?: number | null }
+    priority_reason?: string | null
+  }>(`/cases/${caseId}/classify`, { ...c, actor, reason })
 
 // ── NOC availability ───────────────────────────────────────────────────────
 export interface NocCheck { check: string; ok: boolean; latency_ms: number | null }

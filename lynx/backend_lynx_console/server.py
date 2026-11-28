@@ -40,7 +40,7 @@ from datetime import datetime, timezone, timedelta
 from case_workflow import (
     CLOSURE_OUTCOMES, IMPACT_LEVELS, PLAYBOOKS, SHIFT_SEGMENTS, TICKET_CATEGORIES,
     URGENCY_LEVELS, action_for_status, build_escalation_pack, build_handover,
-    case_context, compute_priority, current_shift_segment, load_assets, playbook_for, shift_id_for,
+    case_context, compute_priority, current_shift_segment, load_assets, playbook_for, proposed_priority, shift_id_for,
     ticket_gate, validate_classification, validate_closure, validate_transition,
 )
 
@@ -1235,30 +1235,55 @@ async def get_case_playbook(case_id: str):
 
 @app.post("/api/cases/{case_id}/classify")
 async def classify_case(case_id: str, payload: dict):
-    """Ticket classification: category + impact x urgency -> priority."""
+    """Ticket classification: category + impact x urgency -> priority.
+
+    The process proposes a priority from severity x asset criticality. The
+    analyst either confirms it or sets a different impact/urgency (a change).
+    The bridge uses the confirmed priority for the ticket, and the help topic
+    that matches it drives the SLA.
+    """
     category = (payload.get("category") or "").upper()
     impact = (payload.get("impact") or "").upper()
     urgency = (payload.get("urgency") or "").upper()
+    actor = (payload.get("actor") or "analyst").strip()
+    reason = (payload.get("reason") or "").strip()
     ok, problems = validate_classification(category, impact, urgency)
     if not ok:
         return {"ok": False, "error": "incomplete classification", "problems": problems}
     priority = compute_priority(impact, urgency)
-    if not _find_case(case_id):
+    case = _find_case(case_id) or {}
+    if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    proposed = proposed_priority(case, ASSETS)
+    decision = "CONFIRMED" if proposed.get("priority") == priority["priority"] else "CHANGED"
+    if decision == "CHANGED" and len(reason) < 5:
+        return {"ok": False, "error": "priority changed from "
+                f"{proposed.get('priority')} to {priority['priority']}; write a reason (5+ characters)",
+                "priority_proposed": proposed, "priority": priority}
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     updated = _update_case(case_id, (
         "ctx._source.ticket_category = params.category; "
         "ctx._source.impact = params.impact; "
         "ctx._source.urgency = params.urgency; "
         "ctx._source.priority = params.priority; "
-        "ctx._source.priority_target_minutes = params.target"), {
+        "ctx._source.priority_target_minutes = params.target; "
+        "ctx._source.priority_proposed = params.proposed; "
+        "ctx._source.priority_decision = params.decision; "
+        "ctx._source.priority_reason = params.reason; "
+        "ctx._source.priority_confirmed_by = params.actor; "
+        "ctx._source.priority_confirmed_at = params.now"), {
         "category": category, "impact": impact, "urgency": urgency,
-        "priority": priority["priority"], "target": priority["response_target_minutes"]})
+        "priority": priority["priority"], "target": priority["response_target_minutes"],
+        "proposed": proposed.get("priority"), "decision": decision,
+        "reason": reason or None, "actor": actor, "now": now})
     if not updated:
         return {"ok": False, "error": "classification not saved"}
-    _log_action(case_id, "NOTE", note=(
-        f"classified {category}, impact {impact}, urgency {urgency} "
-        f"-> {priority['priority']} (target {priority['response_target_minutes']} min)"))
-    return {"ok": True, "case_id": case_id,
+    _log_action(case_id, "NOTE", actor=actor, note=(
+        f"priority {priority['priority']} {decision.lower()} "
+        f"(proposed {proposed.get('priority')}; impact {impact}, urgency {urgency}"
+        + (f"; reason: {reason}" if reason else "") + ")"))
+    return {"ok": True, "case_id": case_id, "priority_decision": decision,
+            "priority_proposed": proposed, "priority_reason": reason or None,
             "classification": {"category": category, "impact": impact, "urgency": urgency},
             "priority": priority}
 

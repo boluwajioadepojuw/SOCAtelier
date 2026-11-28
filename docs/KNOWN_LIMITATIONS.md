@@ -31,6 +31,10 @@ This is a lab. Read this before presenting it as production experience.
   hour from benign maintenance scripts. Tuning is a known next step.
 - No measured MTTA, MTTR or SLA history yet. The data sources are there; the
   reporting is not.
+- osTicket's JSON API creates tickets but has no update endpoint in this build.
+  A priority changed after the ticket exists is recorded in Lynx, but the
+  ticket priority must be updated manually in osTicket until a two-way ITSM
+  connector exists.
 
 ## Documentation
 

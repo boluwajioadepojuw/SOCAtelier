@@ -81,6 +81,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
   const [category, setCategory] = useState("OTHER")
   const [impact, setImpact] = useState("MEDIUM")
   const [urgency, setUrgency] = useState("MEDIUM")
+  const [priorityReason, setPriorityReason] = useState("")
   const [procedure, setProcedure] = useState<{ title: string; markdown: string } | null>(null)
 
   async function run(fn: () => Promise<void>) {
@@ -260,20 +261,54 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
         </select>
         <button
           onClick={() => run(async () => {
-            const res = await classifyCase(selectedCase.case_id, { category, impact, urgency })
+            const res = await classifyCase(
+              selectedCase.case_id,
+              { category, impact, urgency },
+              getAnalyst(),
+              priorityReason,
+            )
+            if (!res.ok) {
+              setMessage((res as unknown as { error?: string }).error || "Classification rejected")
+              return
+            }
             patchCase({
               ticket_category: res.classification.category,
               impact: res.classification.impact,
               urgency: res.classification.urgency,
               priority: res.priority.priority,
+              priority_proposed: res.priority_proposed?.priority ?? null,
+              priority_decision: (res.priority_decision as "CONFIRMED" | "CHANGED") ?? null,
+              priority_reason: res.priority_reason ?? null,
               priority_target_minutes: res.priority.response_target_minutes,
             })
-            setMessage(`Classified: ${res.classification.category} -> ${res.priority.priority} (target ${res.priority.response_target_minutes} min)`)
+            setMessage(
+              `Priority ${res.priority.priority} ${(res.priority_decision || "saved").toLowerCase()}` +
+              ` (proposed ${res.priority_proposed?.priority || "?"}). SLA follows the matching help topic.`
+            )
           })}
           disabled={busy}
           style={{ padding: "5px 8px", border: "1px solid var(--amb)", color: "var(--amb)", background: "transparent", borderRadius: 3, fontSize: 10, cursor: "pointer" }}
-        >Apply class</button>
+        >Confirm / apply</button>
       </div>
+      <input
+        value={priorityReason}
+        onChange={e => setPriorityReason(e.target.value)}
+        placeholder="Reason if you change the proposed priority (required)"
+        style={{ ...input, marginTop: 4, marginBottom: 4 }}
+      />
+      <div style={{ fontSize: 10, color: "var(--t3)", lineHeight: 1.5 }}>
+        The process proposes a priority from detection severity x asset criticality.
+        The analyst confirms it or changes impact/urgency, and a change needs a reason.
+        The ticket bridge uses the confirmed priority; the help topic for that
+        priority sets the SLA (P1 1h, P2 4h, P3 8h, P4 24h). Without a
+        classification the ticket falls back to the severity proposal.
+      </div>
+      {(selectedCase.priority_decision || selectedCase.priority) && (
+        <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)", marginTop: 4 }}>
+          Priority: {selectedCase.priority || "-"} | proposed {selectedCase.priority_proposed || "-"} | {selectedCase.priority_decision || "not confirmed"}
+          {selectedCase.priority_reason ? ` | reason: ${selectedCase.priority_reason}` : ""}
+        </div>
+      )}
 
       <div style={section}>Ticketing (manual by design)</div>
       <button
@@ -286,7 +321,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
         style={{ ...input, marginBottom: 4, cursor: ticket ? "not-allowed" : "pointer", opacity: ticket ? 0.45 : 1, textAlign: "left" }}
       >{ticket ? `Ticket #${String(ticket)} exists` : "Open osTicket ticket"}</button>
       <div style={{ fontSize: 10, color: "var(--t4)", fontFamily: "var(--mono)", lineHeight: 1.5 }}>
-        The analyst decides which case deserves a ticket. Bulk auto-export is opt-in (--auto) on purpose.
+        The analyst decides which case deserves a ticket. There is no automatic bulk export.
       </div>
 
       {message && (
