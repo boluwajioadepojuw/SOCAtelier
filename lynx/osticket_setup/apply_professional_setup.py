@@ -29,6 +29,7 @@ DB = [
 APP = "http://127.0.0.1:8000/api"
 BRANDING = Path(__file__).parent / "branding"
 PASSWORD = "LynxLab1!"
+REQUESTER_PASSWORD = "LynxUser1!"
 BT = chr(96)
 NOW = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -271,6 +272,32 @@ def run() -> None:
         sql(f"INSERT INTO ost_user (id,org_id,default_email_id,status,name,created,updated)"
             f" VALUES ({uid},0,{uid},0,{q(name)},{q(NOW)},{q(NOW)});")
         sql(f"INSERT INTO ost_user_email (id,user_id,flags,address) VALUES ({uid},{uid},0,{q(address)});")
+
+    # ------------------------------------- organisations + registered requesters
+    # osTicket shows a ticket requester as "Guest" until it has a portal account.
+    # We make the requesters registered and give them organisations so the User
+    # Directory reads like a company directory, not an auto-created guest list.
+    requester_hash = php_hash(REQUESTER_PASSWORD)
+    for oid, name, domain in [
+        (2, "Lynx SOC", "lynxsoc.local"),
+        (3, "Finance", "finance.lynxsoc.local"),
+        (4, "Engineering", "engineering.lynxsoc.local"),
+        (5, "Operations", "operations.lynxsoc.local"),
+    ]:
+        sql(f"INSERT INTO ost_organization (id,name,manager,status,domain,extra,created,updated)"
+            f" VALUES ({oid},{q(name)},'',0,{q(domain)},NULL,{q(NOW)},{q(NOW)})"
+            f" ON DUPLICATE KEY UPDATE name=VALUES(name), domain=VALUES(domain);")
+    for uid, org_id in [(4, 2), (5, 3), (6, 4), (7, 5)]:
+        sql(f"UPDATE ost_user SET org_id={org_id} WHERE id={uid};")
+    sql("DELETE FROM ost_user_account WHERE user_id IN (4,5,6,7);")
+    for uid, username in [
+        (4, "detections@lynxsoc.local"),
+        (5, "elena.ricci@lynxsoc.local"),
+        (6, "luca.bianchi@lynxsoc.local"),
+        (7, "sara.conti@lynxsoc.local"),
+    ]:
+        sql(f"INSERT INTO ost_user_account (user_id,status,timezone,lang,username,passwd,backend,extra,registered)"
+            f" VALUES ({uid},1,'Europe/Rome','en_US',{q(username)},{q(requester_hash)},'local',NULL,{q(NOW)});")
 
     numbers_sql = ",".join(q(n) for n in sorted(by_ticket.keys()))
     kept_ids = [r[0] for r in query(f"SELECT ticket_id FROM ost_ticket WHERE number IN ({numbers_sql});")]

@@ -53,3 +53,21 @@ the console. The Tickets tab shows the real ticket number as a link.
 The bridge is optional by design: the console falls back to a local ticket
 record (L-0001, system=lynx-local) with the reason attached, so the
 manual-ticketing workflow still works and nothing pretends to be a real ticket.
+
+
+## Requesters and organisations
+
+The osTicket User Directory is the list of people who requested tickets, not
+the agents. Requesters created from the API start as "Guest" until they have a
+portal account. The setup script creates portal accounts for the real requesters
+and places them in organisations:
+
+| Requester | Organisation | Tickets |
+|---|---|---|
+| Lynx Detection | Lynx SOC | 14 case tickets |
+| Elena Ricci | Finance | 1 phishing report |
+| Luca Bianchi | Engineering | 1 MFA ticket |
+| Sara Conti | Operations | 1 drive outage |
+
+Requester portal login (for demo purposes): email address above and
+password LynxUser1!.
