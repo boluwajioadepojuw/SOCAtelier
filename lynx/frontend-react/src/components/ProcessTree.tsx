@@ -46,10 +46,10 @@ interface FlatNode {
 
 interface Edge { a: number; b: number; hot: boolean }
 
-const NODE_W = 168
-const NODE_H = 48
-const LEVEL_H = 96
-const LEAF_GAP = 190
+const NODE_W = 190
+const NODE_H = 52
+const LEVEL_H = 104
+const LEAF_GAP = 212
 const MAX_NODES = 60
 const EMPTY_COLLAPSED = new Set<string>()
 
@@ -240,6 +240,7 @@ function initialCollapsedIds(data: ApiTreeData): Set<string> {
 export default function ProcessTree({ treeData, behaviors = [], note }: { treeData?: ApiTreeData; behaviors?: Behavior[]; note?: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const hoverRef = useRef<HTMLDivElement>(null)
   const stateRef = useRef({ scale: 1, panX: 16, panY: 16, dragging: false, lastX: 0, lastY: 0, hovered: -1, selected: -1 })
   const { setSelectedBehavior } = useLynx()
 
@@ -311,6 +312,13 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       ctx.stroke()
     })
 
+    const fitText = (text: string, maxW: number): string => {
+      if (ctx.measureText(text).width <= maxW) return text
+      let t = text
+      while (t.length > 0 && ctx.measureText(t + "\u2026").width > maxW) t = t.slice(0, -1)
+      return t.length ? t + "\u2026" : ""
+    }
+
     flatNodes.forEach(n => {
       const x = wx(n.x), y = wy(n.y)
       const w = NODE_W * s.scale
@@ -327,23 +335,34 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       ctx.lineWidth = isSel || isHov ? 1.8 : 1
       roundRect(ctx, x, y, w, h, 4 * s.scale)
 
+      // clip text to the card so nothing can spill outside it
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x + 3, y + 3, w - 6, h - 6)
+      ctx.clip()
+
+      const pad = 8 * s.scale
+      const chevronRoom = n.children > 0 ? 26 * s.scale : 0
+      const maxW = w - pad - chevronRoom - 4 * s.scale
+
       const fs = Math.max(10, 11 * s.scale)
       ctx.fillStyle = inPath ? tc.text : "#4a5260"
       ctx.font = "600 " + fs + "px system-ui, sans-serif"
       ctx.textBaseline = "top"
-      ctx.fillText(n.label.slice(0, 20), x + 8 * s.scale, y + 6 * s.scale)
+      ctx.fillText(fitText(n.label, maxW), x + pad, y + 7 * s.scale)
 
       const fs2 = Math.max(8, 9 * s.scale)
       ctx.fillStyle = "#6b7280"
-      ctx.font = fs2 + "px " + "ui-monospace, Menlo, monospace"
-      ctx.fillText(n.sub.slice(0, 30), x + 8 * s.scale, y + 26 * s.scale)
+      ctx.font = fs2 + "px ui-monospace, Menlo, monospace"
+      ctx.fillText(fitText(n.sub, maxW), x + pad, y + 28 * s.scale)
 
       if (n.children > 0) {
         ctx.fillStyle = n.collapsed ? "#1a56db" : "#6b7280"
         ctx.font = "600 " + Math.max(9, 10 * s.scale) + "px ui-monospace, monospace"
         const label = n.collapsed ? "+" + n.children : "\u25be"
-        ctx.fillText(label, x + w - 26 * s.scale, y + 6 * s.scale)
+        ctx.fillText(label, x + w - 22 * s.scale, y + 7 * s.scale)
       }
+      ctx.restore()
       ctx.globalAlpha = 1
     })
   }, [flatNodes, edges])
@@ -397,7 +416,25 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
         scheduleDraw(); return
       }
       const id = nodeAt(mx, my)
-      if (id !== s.hovered) { s.hovered = id; scheduleDraw() }
+      if (id !== s.hovered) {
+        s.hovered = id
+        scheduleDraw()
+        // full process detail for the hovered node (cards truncate text)
+        const el = hoverRef.current
+        if (el) {
+          if (id >= 0) {
+            const fn = flatNodes[id]
+            const raw = (treeData?.nodes || []).find(x => x.id === fn.id)
+            const pid = raw && raw.pid !== undefined && raw.pid !== null ? String(raw.pid) : fn.id
+            const parts = [fn.label, "pid " + pid]
+            if (raw?.cmd) parts.push(raw.cmd)
+            if (raw?.ts) parts.push(raw.ts)
+            el.textContent = parts.join("  |  ")
+          } else {
+            el.textContent = ""
+          }
+        }
+      }
     }
 
     const onDown = (e: MouseEvent) => {
@@ -508,6 +545,12 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
           click +N to expand a branch | click a node to pin its behaviour | scroll/drag to move
         </span>
       </div>
+
+      <div ref={hoverRef} style={{
+        position: "absolute", top: 28, left: 14, right: 14, fontSize: 10,
+        fontFamily: "var(--mono)", color: "var(--t2)", pointerEvents: "none",
+        whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+      }} />
 
       <div style={{ position: "absolute", bottom: 28, left: 14, display: "flex", gap: 12, pointerEvents: "none" }}>
         {[{ color: "#e5534b", label: "Execution / Shell" }, { color: "#7b6dd4", label: "Discovery" }, { color: "#9aa1ab", label: "Other process" }].map(({ color, label }) => (
