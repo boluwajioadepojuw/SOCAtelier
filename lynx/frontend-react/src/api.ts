@@ -133,17 +133,17 @@ export const fetchAssets = () =>
 export const assignCase = (caseId: string, assignee = 'analyst') =>
   post<{ ok: true; assignee: string }>(`/cases/${caseId}/assign`, { assignee })
 
-export const addCaseNote = (caseId: string, note: string) =>
-  post<{ ok: true }>(`/cases/${caseId}/notes`, { note })
+export const addCaseNote = (caseId: string, note: string, actor?: string) =>
+  post<{ ok: true }>(`/cases/${caseId}/notes`, actor ? { note, actor } : { note })
 
 export const updateCaseStatus = (
   caseId: string,
-  payload: { status: string; outcome?: string; note?: string },
+  payload: { status: string; outcome?: string; note?: string; actor?: string },
 ) => patch<{ ok: true; status: string; outcome?: string | null }>(`/cases/${caseId}/status`, payload)
 
 export const escalateCase = (
   caseId: string,
-  payload: { summary: string; findings: string[]; ruled_out: string[]; evidence: string[] },
+  payload: { summary: string; findings: string[]; ruled_out: string[]; evidence: string[]; actor?: string },
 ) => post<{ ok: true; escalation_pack: unknown }>(`/cases/${caseId}/escalate`, payload)
 
 export const createTicket = (caseId: string) =>
