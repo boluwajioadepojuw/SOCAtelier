@@ -24,6 +24,15 @@ const BADGE: Record<string, { color: string; bg: string; border: string }> = {
   FALSE_POSITIVE:     { color: "var(--grn)",  bg: "rgba(63,160,106,0.10)",  border: "rgba(63,160,106,0.28)" },
 }
 
+const LABEL: Record<string, string> = {
+  ASSIGN: "Assigned",
+  NOTE: "Note",
+  ESCALATE: "Escalate",
+  RESOLVED: "Resolved",
+  CONFIRMED_MALICIOUS: "Confirmed malicious",
+  FALSE_POSITIVE: "False positive",
+}
+
 function fmtTs(iso: string) {
   return new Date(iso).toISOString().replace("T", " ").slice(0, 19) + " UTC"
 }
@@ -140,7 +149,7 @@ export default function ActionsLog({ onNavigateToInvestigation }: Props) {
                       <span style={{
                         fontSize: 10, fontFamily: "var(--mono)", padding: "2px 7px", borderRadius: 2,
                         color: badge.color, background: badge.bg, border: "1px solid " + badge.border, whiteSpace: "nowrap",
-                      }}>{a.action}</span>
+                      }} title={a.action}>{LABEL[a.action] || a.action}</span>
                     </td>
                     <td style={{ padding: "9px 14px", fontSize: 12, color: "var(--t1)", maxWidth: 520 }}>
                       {a.note || <span style={{ color: "var(--t4)" }}>-</span>}
