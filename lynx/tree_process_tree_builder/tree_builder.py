@@ -60,52 +60,79 @@ def _fmt_utc(dt: datetime) -> str:
 # Stage 1 — fetch raw EID 1 events
 # ---------------------------------------------------------------------------
 def fetch_events(timestamp: str, host: str) -> tuple:
+    """Process-creation events in ±15min window on the given host.
+
+    Two sources exist in this lab:
+      * Sysmon:              event.code == "1", winlog.event_data.*
+      * Elastic Defend:      event.action contains start/creation, ECS process.*
+    Live Windows cases (CASE-007..014) come from Elastic Defend, so filtering on
+    event.code only made their trees show the monitoring agent's own process
+    noise instead of the case evidence. Both sources are queried now, and the
+    window is paginated: a 30 minute endpoint window easily holds >1000 events.
     """
-    Query Sysmon EID 1 events in ±15min window on the given host."""
-    ts = _parse_utc(timestamp)  # raises ValueError if bad
+    ts = _parse_utc(timestamp)  # raises ValueError on bad ts
 
     window_start = _fmt_utc(ts - timedelta(minutes=15))
     window_end   = _fmt_utc(ts + timedelta(minutes=15))
 
-    # ES query failure propagates up — caller decides how to handle.
-    # ignore_unavailable: a replay cluster may not have some of these indices;
-    # archived raw evidence lives in lynx-raw-evidence.
-    resp = es.search(
-        index="logs-winlog.winlog-default,logs-windows.*,logs-endpoint.events.process-default,lynx-raw-evidence,logs-june10-sysmon-replay",
-        ignore_unavailable=True,
-        allow_no_indices=True,
-        body={
-            "size": 200,
-            "query": {
-                "bool": {
-                    "must": [
-                        {"term":  {"event.code": "1"}},
-                        {"term":  {"host.name": host}},
-                        {"range": {"@timestamp": {
-                            "gte": window_start,
-                            "lte": window_end
-                        }}}
-                    ]
-                }
-            },
-            "sort": [{"@timestamp": {"order": "asc"}}],
-            "_source": [
-                "winlog.event_data.Image",
-                "winlog.event_data.CommandLine",
-                "winlog.event_data.ProcessId",
-                "winlog.event_data.ParentProcessId",
-                "winlog.event_data.ParentImage",
-                "process.executable",
-                "process.command_line",
-                "process.pid",
-                "process.parent.pid",
-                "process.parent.executable",
-                "event.code",
-                "@timestamp"
-            ]
+    index = ("logs-winlog.winlog-default,logs-windows.*,"
+             "logs-endpoint.events.process-*,lynx-raw-evidence,"
+             "logs-june10-sysmon-replay")
+    query = {
+        "bool": {
+            "must": [{"term": {"host.name": host}}],
+            "filter": [{"range": {"@timestamp": {"gte": window_start, "lte": window_end}}}],
+            "should": [
+                {"term": {"event.code": "1"}},
+                {"terms": {"event.action": ["start", "creation", "exec"]}},
+            ],
+            "minimum_should_match": 1,
         }
-    )
-    return resp["hits"]["hits"], window_start, window_end
+    }
+    source = [
+        "winlog.event_data.Image",
+        "winlog.event_data.CommandLine",
+        "winlog.event_data.ProcessId",
+        "winlog.event_data.ParentProcessId",
+        "winlog.event_data.ParentImage",
+        "process.name",
+        "process.executable",
+        "process.command_line",
+        "process.pid",
+        "process.parent.pid",
+        "process.parent.executable",
+        "process.parent.name",
+        "event.code",
+        "event.action",
+        "@timestamp",
+    ]
+
+    PAGE = 1000
+    MAX_HITS = 5000
+    hits = []
+    seen = set()
+    offset = 0
+    while offset < MAX_HITS:
+        resp = es.search(index=index, ignore_unavailable=True, allow_no_indices=True,
+                         body={"size": PAGE, "from": offset, "query": query,
+                               "sort": [{"@timestamp": {"order": "asc"}}],
+                               "_source": source})
+        batch = resp["hits"]["hits"]
+        for hit in batch:
+            src = hit.get("_source", {})
+            proc = src.get("process") or {}
+            key = (proc.get("pid"), proc.get("parent", {}).get("pid") if isinstance(proc.get("parent"), dict) else None,
+                   proc.get("name") or src.get("winlog", {}).get("event_data", {}).get("Image"),
+                   src.get("@timestamp"))
+            if key in seen:
+                continue
+            seen.add(key)
+            hits.append(hit)
+        if len(batch) < PAGE:
+            break
+        offset += PAGE
+
+    return hits, window_start, window_end
 
 
 # ---------------------------------------------------------------------------
@@ -122,6 +149,31 @@ NOISE_EXES = {
     "splunk-regmon.exe", "usoclient.exe", "mousocoreworker.exe",
     "microsoftedgeupdate.exe", "appidcertstorecheck.exe", "splunk-winevtlog.exe",
 }
+# Monitoring/agent processes spawn helper shells constantly (Splunk forwarder
+# runs btool, powershell and monitoring helpers every few minutes). Those
+# subtrees flood the tree and hide the attack lineage, so they are pruned the
+# same way the Linux builder prunes the Elastic agent.
+WINDOWS_AGENT_NOISE = {
+    "splunkd.exe", "splunk.exe", "btool.exe", "splunk-powershell.exe",
+    "splunk-netmon.exe", "splunk-admon.exe", "splunk-monitornohandle.exe",
+    "splunk-regmon.exe", "splunk-winevtlog.exe", "splunk-winprintmon.exe",
+    "elastic-agent.exe", "elastic-endpoint.exe", "winlogbeat.exe",
+    "filebeat.exe", "metricbeat.exe", "packetbeat.exe",
+}
+
+
+def _under_agent_process(pid: str, pid_map: dict) -> bool:
+    """True if this node's ancestry includes a monitoring/agent process."""
+    seen = set()
+    cur = pid
+    while cur in pid_map and cur not in seen and len(seen) < 64:
+        seen.add(cur)
+        if (pid_map[cur].get("name") or "").lower() in WINDOWS_AGENT_NOISE:
+            return True
+        cur = pid_map[cur].get("ppid")
+    return False
+
+
 def build_pid_map(hits: list) -> dict:
     """
     Extract fields from each hit. Normalize pid/ppid to str.
@@ -138,11 +190,12 @@ def build_pid_map(hits: list) -> dict:
         ed  = src.get("winlog", {}).get("event_data", {}) or {}
         ecs = src.get("process", {}) or {}
         ed  = {
-            "Image":            ed.get("Image")            or ecs.get("executable", ""),
+            "Image":            ed.get("Image")            or ecs.get("executable", "") or ecs.get("name", ""),
             "CommandLine":      ed.get("CommandLine")      or ecs.get("command_line", ""),
             "ProcessId":        ed.get("ProcessId")        or ecs.get("pid", 0),
             "ParentProcessId":  ed.get("ParentProcessId")  or (ecs.get("parent") or {}).get("pid", 0),
-            "ParentImage":      ed.get("ParentImage")      or (ecs.get("parent") or {}).get("executable", ""),
+            "ParentImage":      ed.get("ParentImage")      or (ecs.get("parent") or {}).get("executable", "")
+                                or (ecs.get("parent") or {}).get("name", ""),
         }
 
         raw_image = ed.get("Image") or "unknown"
@@ -259,6 +312,10 @@ def build_process_tree(behavior_id: str, timestamp: str, host: str,
 
     # Stage 3
     nodes, edges = link_parent_child(pid_map)
+
+    # Drop monitoring-agent subtrees first: splunkd -> cmd -> btool chains run
+    # every minute and would otherwise dominate the tree.
+    pid_map = {pid: n for pid, n in pid_map.items() if not _under_agent_process(pid, pid_map)}
 
     # keep the interesting processes and their parents/children, drop the rest
     # otherwise the tree is all svchost and app store noise
