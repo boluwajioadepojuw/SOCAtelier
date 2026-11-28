@@ -98,21 +98,44 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
   }
   data.nodes.forEach(n => { if (!descCount.has(n.id)) countDesc(n.id, 0) })
 
-  // Pick the start node: prefer the richest HOT (red/disc) subtree so the
-  // tree leads with the attack processes instead of grey system noise.
+  // Pick the start node: the node whose subtree contains the most HOT
+  // (red/disc) processes. Starting at a single powershell node only showed that
+  // one branch (7 of 96 nodes); starting at its anchor shows the whole attack
+  // subtree with siblings.
+  const hotDesc = new Map<string, number>()
+  function countHot(id: string, depth: number): number {
+    if (depth > 10) return 0
+    const self = (getTier(byId.get(id) || { id }) === "red" || getTier(byId.get(id) || { id }) === "disc") ? 1 : 0
+    const total = self + (childMap.get(id) || []).reduce((sum, c) => sum + countHot(c, depth + 1), 0)
+    hotDesc.set(id, total)
+    return total
+  }
+  data.nodes.forEach(n => { if (!hotDesc.has(n.id)) countHot(n.id, 0) })
+
   let startId = data.nodes[0].id
   let best = -1
-  const tierScore = (t: string) => (t === "red" ? 3 : t === "disc" ? 2 : 1)
   data.nodes.forEach(n => {
-    const c = (descCount.get(n.id) || 0) * tierScore(getTier(n))
-    if (c > best) { best = c; startId = n.id }
+    const hot = hotDesc.get(n.id) || 0
+    const desc = descCount.get(n.id) || 0
+    const score = hot * 100 + desc
+    if (score > best) { best = score; startId = n.id }
   })
-  // Fallback: richest subtree overall if nothing hot scored
   if (best <= 0) {
     data.nodes.forEach(n => {
       const c = descCount.get(n.id) || 0
       if (c > best) { best = c; startId = n.id }
     })
+  }
+  // Include the immediate anchor above the attack subtree (VBoxService etc.)
+  // but stop before the Windows boot/system chain.
+  const BOOT_NOISE = new Set(["smss.exe","wininit.exe","services.exe","svchost.exe",
+    "systemd","init","cron","sshd","agetty","login"])
+  for (let i = 0; i < 2; i++) {
+    const parent = parentMap.get(startId)
+    const pnode = parent ? byId.get(parent) : undefined
+    if (!parent || !pnode) break
+    if (BOOT_NOISE.has((pnode.name || "").toLowerCase())) break
+    startId = parent
   }
 
   const flatNodes: FlatNode[] = []
@@ -120,8 +143,8 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
   let row = 0
   const visited = new Set<string>()
 
-  function walk(id: string, depth: number, parentIdx: number | null, maxCh: number) {
-    if (visited.has(id) || flatNodes.length >= 48) return
+  function walk(id: string, depth: number, parentIdx: number | null) {
+    if (visited.has(id) || flatNodes.length >= 60) return
     visited.add(id)
     const node = byId.get(id)
     if (!node) return
@@ -146,8 +169,9 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
       const parent = flatNodes[parentIdx]
       edges.push({ a: parentIdx, b: myIdx, hot: hot && parent.hot })
     }
-    // Sort children: hot ones first
-    const kids = (childMap.get(id) || []).slice(0, maxCh)
+    // Sort children: hot ones first (no per-node cap: a powershell with 15
+    // children must show all of them, otherwise most of the tree is hidden)
+    const kids = (childMap.get(id) || []).slice()
     kids.sort((a, b) => {
       const na = byId.get(a), nb = byId.get(b)
       const ta = na ? getTier(na) : "root"
@@ -155,10 +179,10 @@ function buildGraph(data: ApiTreeData): { flatNodes: FlatNode[]; edges: Edge[] }
       const score = (t: string) => t === "red" ? 2 : t === "disc" ? 1 : 0
       return score(tb) - score(ta)
     })
-    kids.forEach(c => walk(c, depth + 1, myIdx, 5))
+    kids.forEach(c => walk(c, depth + 1, myIdx))
   }
 
-  walk(startId, 0, null, 6)
+  walk(startId, 0, null)
   return { flatNodes, edges }
 }
 
@@ -301,14 +325,16 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       return -1
     }
 
-    const resize = () => {
-      canvas.width = wrap.clientWidth
-      canvas.height = wrap.clientHeight
+    // Size the canvas to its content so the tree is readable at scale 1 and
+    // the container scrolls, instead of squeezing 60 nodes into a thumbnail.
+    const layoutCanvas = () => {
+      const maxX = Math.max(40, ...flatNodes.map(n => n.x)) + NODE_W + 60
+      const maxY = Math.max(40, ...flatNodes.map(n => n.y)) + NODE_H + 90
+      canvas.width = maxX
+      canvas.height = maxY
       draw()
     }
-    resize()
-    const ro = new ResizeObserver(resize)
-    ro.observe(wrap)
+    layoutCanvas()
 
     const onMove = (e: MouseEvent) => {
       const r = canvas.getBoundingClientRect()
@@ -414,7 +440,6 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
 
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      ro.disconnect()
       canvas.removeEventListener("mousemove", onMove)
       canvas.removeEventListener("mousedown", onDown)
       canvas.removeEventListener("click", onClick)
@@ -437,6 +462,17 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
     draw()
   }
 
+  // Reset to the readable 1:1 view; scrolling is done in the container.
+  const fitView = useCallback(() => {
+    const st = stateRef.current
+    st.scale = 1
+    st.panX = 0
+    st.panY = 0
+    draw()
+  }, [draw])
+
+  useEffect(() => { fitView() }, [fitView])
+
   // Empty state - shown when no real process lineage exists.
   // This is the correct behaviour: tell the analyst there is no data,
   // rather than silently rendering synthetic nodes.
@@ -457,8 +493,23 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
   }
 
   return (
-    <div ref={wrapRef} style={{ flex: 1, position: "relative", overflow: "hidden", cursor: "crosshair" }}>
-      <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%" }} />
+    <div ref={wrapRef} style={{ flex: 1, position: "relative", overflow: "hidden" }}>
+      <div style={{ position: "absolute", inset: 0, overflow: "auto" }}>
+        <canvas ref={canvasRef} style={{ display: "block", cursor: "crosshair" }} />
+      </div>
+
+      {/* What the canvas is showing */}
+      <div style={{
+        position: "absolute", top: 8, left: 14, display: "flex", gap: 10,
+        alignItems: "center", pointerEvents: "none",
+      }}>
+        <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t3)" }}>
+          showing {flatNodes.length} of {treeData?.nodes?.length ?? 0} processes
+        </span>
+        <span style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t4)" }}>
+          scroll to explore | drag to pan | fit resets zoom
+        </span>
+      </div>
 
       {/* Node tier legend */}
       <div style={{ position: "absolute", bottom: 28, left: 14, display: "flex", gap: 12, pointerEvents: "none" }}>
@@ -478,7 +529,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
 
       {/* Hint text */}
       <div style={{ position: "absolute", bottom: 8, left: 14, fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)", pointerEvents: "none" }}>
-        Hover to trace. Click to pin. Scroll to zoom. Drag to pan.
+        Hover to trace. Click to pin a behaviour. Scroll to zoom. Drag to pan.
       </div>
 
       {/* Zoom controls */}
@@ -493,6 +544,11 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
             }}>{lbl}</div>
           )
         })}
+        <div onClick={fitView} title="Fit the whole tree in view" style={{
+          height: 22, padding: "0 7px", background: "var(--bg2)", border: "1px solid var(--ln2)",
+          borderRadius: 2, display: "flex", alignItems: "center", justifyContent: "center",
+          cursor: "pointer", fontSize: 10, color: "var(--t2)", userSelect: "none", fontFamily: "var(--mono)",
+        }}>fit</div>
       </div>
     </div>
   )
