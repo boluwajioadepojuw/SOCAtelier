@@ -976,7 +976,7 @@ async def assign_case(case_id: str, payload: dict):
                            {"assignee": assignee})
     if not updated:
         return {"ok": False, "error": "Assignee not updated"}
-    _log_action(case_id, "ASSIGN", note=f"assigned to {assignee}")
+    _log_action(case_id, "ASSIGN", note=f"assigned to {assignee}", actor=assignee)
     return {"ok": True, "assignee": assignee}
 
 
