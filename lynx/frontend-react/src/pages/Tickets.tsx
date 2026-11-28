@@ -62,6 +62,10 @@ export default function Tickets() {
       <div style={{ background: "var(--bg1)", border: "1px solid var(--ln2)", borderRadius: 4, padding: "10px 14px", margin: "0 0 12px" }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: "var(--t1)", marginBottom: 4 }}>How ticketing works here</div>
         <div style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.7 }}>
+          <b>Ticket first:</b> a case without a ticket shows <b>Create ticket</b> in the case header. Create it
+          before assigning, writing triage notes, escalating or closing - the console blocks those actions until
+          the ticket exists. All the seeded cases already have tickets; new cases do not.
+          <br />
           You choose a case that deserves a ticket and click <b>open ticket</b> in its row
           (or use the case view: intel panel &rarr; Actions &rarr; Open osTicket ticket). Lynx stores the ticket number
           on the case; the ticket itself (assignment, agent, replies, SLA, status) lives in osTicket.

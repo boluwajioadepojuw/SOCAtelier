@@ -14,6 +14,18 @@ import case_workflow as wf  # noqa: E402
 import false_positive_triage as fpt  # noqa: E402
 
 
+# --- ticket-first ------------------------------------------------------------
+def test_actions_blocked_without_ticket():
+    ok, error = wf.ticket_gate({"case_id": "CASE-X", "status": "OPEN"})
+    assert not ok
+    assert "ticket" in error.lower()
+
+
+def test_actions_allowed_after_ticket():
+    ok, error = wf.ticket_gate({"case_id": "CASE-X", "osticket_ticket_id": "916999"})
+    assert ok and error is None
+
+
 # --- lifecycle ---------------------------------------------------------------
 def test_open_to_investigating_allowed():
     ok, error = wf.validate_transition("OPEN", "INVESTIGATING")

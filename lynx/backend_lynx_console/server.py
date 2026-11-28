@@ -41,7 +41,7 @@ from case_workflow import (
     CLOSURE_OUTCOMES, IMPACT_LEVELS, PLAYBOOKS, SHIFT_SEGMENTS, TICKET_CATEGORIES,
     URGENCY_LEVELS, action_for_status, build_escalation_pack, build_handover,
     case_context, compute_priority, current_shift_segment, load_assets, playbook_for, shift_id_for,
-    validate_classification, validate_closure, validate_transition,
+    ticket_gate, validate_classification, validate_closure, validate_transition,
 )
 
 ES_URL  = os.environ.get("ES_URL",  "http://localhost:9200")
@@ -970,6 +970,9 @@ async def assign_case(case_id: str, payload: dict):
     case = _find_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    gate_ok, gate_error = ticket_gate(case)
+    if not gate_ok:
+        return {"ok": False, "error": gate_error, "ticket_required": True}
     if (case.get("status") or "").upper() == "CLOSED":
         return {"ok": False, "error": "Case is closed"}
     updated = _update_case(case_id, "ctx._source.assignee = params.assignee",
@@ -990,6 +993,9 @@ async def add_case_note(case_id: str, payload: dict):
     case = _find_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    gate_ok, gate_error = ticket_gate(case)
+    if not gate_ok:
+        return {"ok": False, "error": gate_error, "ticket_required": True}
     entry = {
         "note": note,
         "actor": actor,
@@ -1015,6 +1021,9 @@ async def update_case_status(case_id: str, payload: dict):
     case = _find_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    gate_ok, gate_error = ticket_gate(case)
+    if not gate_ok:
+        return {"ok": False, "error": gate_error, "ticket_required": True}
     current = (case.get("status") or "OPEN").upper()
 
     ok, error = validate_transition(current, new_status)
@@ -1058,6 +1067,9 @@ async def escalate_case(case_id: str, payload: dict):
     case = _find_case(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
+    gate_ok, gate_error = ticket_gate(case)
+    if not gate_ok:
+        return {"ok": False, "error": gate_error, "ticket_required": True}
     current = (case.get("status") or "OPEN").upper()
     ok, error = validate_transition(current, "ESCALATED")
     if not ok:

@@ -44,6 +44,19 @@ ASSET_CRITICALITY_WEIGHT = {
 RISK_BANDS = (("high", 15000), ("medium", 3000))
 
 
+# --- ticket-first -------------------------------------------------------------
+def ticket_gate(case):
+    """Ticket-first rule: an analyst opens the ticket before triage starts.
+
+    Real service desks do not investigate a detection with no ticket: there is
+    nothing to assign, comment on, escalate or close. The console enforces this
+    on every triage action, not just visually.
+    """
+    if not (case or {}).get("osticket_ticket_id"):
+        return False, "Create the osTicket ticket first; triage actions unlock once the ticket exists."
+    return True, None
+
+
 # --- transitions -------------------------------------------------------------
 def validate_transition(current, new):
     """Return (ok, error). A closed case cannot be reopened silently."""

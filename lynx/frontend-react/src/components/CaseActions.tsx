@@ -50,6 +50,7 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
 
   const closed = (selectedCase.status || "").toUpperCase() === "CLOSED"
   const escalated = (selectedCase.status || "").toUpperCase() === "ESCALATED"
+  const hasTicket = Boolean(selectedCase.osticket_ticket_id)
 
   function refresh(caseId: string) {
     qc.invalidateQueries({ queryKey: ["cases"] })
@@ -188,7 +189,8 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
     <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
       <button
         onClick={doAssign}
-        disabled={busy || closed}
+        disabled={busy || closed || !hasTicket}
+        title={!hasTicket ? "Create the osTicket ticket first" : undefined}
         style={{
           fontSize: 11, padding: "4px 10px", borderRadius: 3,
           cursor: closed ? "not-allowed" : "pointer",
@@ -224,9 +226,14 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
           }}
         >{ticketBusy ? "Opening..." : "Create ticket"}</button>
       )}
-      {btn("Add note", () => { reset(); setDialog("note") }, closed)}
-      {btn("Escalate", () => { reset(); setDialog("escalate") }, closed || escalated)}
-      {btn("Close case", () => { reset(); setDialog("close") }, closed)}
+      {!hasTicket && (
+        <span style={{ fontSize: 11, color: "var(--amb)", maxWidth: 420, lineHeight: 1.4 }}>
+          Ticket first: create the osTicket ticket, then assigning and triage unlock.
+        </span>
+      )}
+      {btn("Add note", () => { reset(); setDialog("note") }, closed || !hasTicket)}
+      {btn("Escalate", () => { reset(); setDialog("escalate") }, closed || escalated || !hasTicket)}
+      {btn("Close case", () => { reset(); setDialog("close") }, closed || !hasTicket)}
       {info && <span style={{ fontSize: 11, color: "var(--teal)" }}>{info}</span>}
       {error && dialog === null && <span style={{ fontSize: 11, color: "var(--red)" }}>{error}</span>}
 
