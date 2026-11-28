@@ -445,6 +445,7 @@ LINUX_NOISE_NAMES = {
     "systemd-user-sessions", "systemd-sleep", "systemd-tmpfiles",
     "systemd-xdg-autostart-generator", "dbus-daemon", "dbus-broker",
     "snapd", "unattended-upgr", "packagekitd", "polkitd", "udisksd", "upowerd",
+    "locale-check", "locale",
     "fwupd", "colord", "geoclue", "bluetoothd", "wpa_supplicant", "NetworkManager",
     "ModemManager", "avahi-daemon", "cupsd", "cups-browsed", "boltd",
     "switcheroo-control", "rtkit-daemon", "pipewire", "pipewire-pulse",
@@ -650,6 +651,22 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
 
     pid_map = {pid: n for pid, n in pid_map.items() if not under_agent(pid)}
 
+    # sysstat/logrotate housekeeping (debian-sa1 etc.) runs sed/cat/sh on a
+    # timer and looks like attack activity. Drop the whole subtree.
+    CRON_NOISE_NAMES = {"debian-sa1", "debian-sa", "sa1", "sa2", "sysstat"}
+
+    def under_cron_noise(pid: str) -> bool:
+        seen = set()
+        cur = pid
+        while cur in pid_map and cur not in seen and len(seen) < 64:
+            seen.add(cur)
+            if (pid_map[cur].get("name") or "").lower() in CRON_NOISE_NAMES:
+                return True
+            cur = pid_map[cur].get("ppid")
+        return False
+
+    pid_map = {pid: n for pid, n in pid_map.items() if not under_cron_noise(pid)}
+
     # Prune systemd service noise: services (logrotate, VBox setup shells,
     # systemd-executor jobs) run as direct children of systemd. They execute
     # the same binaries as attacks (getent, cut, chmod, journalctl...) but
@@ -661,6 +678,10 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
         "login", "getty", "agetty", "systemd",
     }
 
+    # sysstat/logrotate run the same sed/cat/sh helpers as attacks on a timer;
+    # their whole subtree is housekeeping noise and is dropped.
+    CRON_NOISE_ANCESTORS = {"debian-sa1", "debian-sa", "sa1", "sa2", "sysstat"}
+
     def under_service_noise(pid: str) -> bool:
         seen = set()
         cur = pid
@@ -670,6 +691,8 @@ def build_linux_process_tree(behavior_id: str, timestamp: str, host: str,
             pp = n.get("ppid")
             if pp and pp in pid_map:
                 pname = (pid_map[pp].get("name") or "").lower()
+                if pname in CRON_NOISE_ANCESTORS:
+                    return True
                 if pname.startswith("systemd"):
                     name = (n.get("name") or "").lower()
                     if name not in SYSTEMD_CHILD_KEEP:

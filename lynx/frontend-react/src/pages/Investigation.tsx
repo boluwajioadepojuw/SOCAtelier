@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useLynx } from "../LynxContext"
 import { fetchCaseBehaviors, fetchCaseDiagnostics, fetchCaseRawEvents, fetchProcessTree } from "../api"
@@ -37,11 +37,21 @@ export default function Investigation() {
     staleTime: 30000,
   })
 
-  const behaviors_desc = behaviorsQuery.data
-    ? [...behaviorsQuery.data].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    : []
-  const latestBehavior = behaviors_desc[0]
-  const targetBehavior = selectedBehavior?.behavior_id ? selectedBehavior : latestBehavior
+  const behaviors = useMemo(() => behaviorsQuery.data || [], [behaviorsQuery.data])
+
+  // Which behaviour the tree should focus on when the analyst has not clicked
+  // one yet: the one closest to the middle of the case window. Picking the last
+  // event showed quiet trailing activity (CASE-007: 6 nodes instead of 45) and
+  // picking the most severe also landed on trailing events.
+  const defaultBehavior = useMemo(() => {
+    if (!behaviors.length) return undefined
+    const sorted = [...behaviors].sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    )
+    return sorted[Math.floor(sorted.length / 2)]
+  }, [behaviors])
+
+  const targetBehavior = selectedBehavior?.behavior_id ? selectedBehavior : defaultBehavior
 
   const treeQuery = useQuery({
     queryKey: ["tree", targetBehavior?.behavior_id, targetBehavior?.timestamp],
@@ -83,7 +93,6 @@ export default function Investigation() {
 
   const treeData = treeQuery.data as unknown as ApiTreeData | undefined
   const tactics = [...new Set(selectedCase.tactics_seen || [])]
-  const behaviors = behaviorsQuery.data || []
   // Honest archive state: some Windows cases were sanitized without their
   // behavior records (datasets/README.md). Say so instead of blank tabs.
   const archiveEmpty = selectedCase.behavior_count > 0 && behaviors.length === 0
