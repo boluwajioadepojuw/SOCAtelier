@@ -57,11 +57,19 @@ export default function Tickets() {
         </a>
       </div>
 
-      <div style={{ fontSize: 11, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", margin: "12px 0 6px" }}>
-        {ticketed.length} linked &middot; {unticketed.length} without a ticket
-      </div>
-      <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--t4)", marginBottom: 8 }}>
-        Ticketing is manual: the analyst chooses which case deserves a ticket. Open one with the button in the row.
+      <div style={{ fontSize: 11, color: "var(--t3)", margin: "10px 0 8px" }}>{ticketed.length} linked &middot; {unticketed.length} without a ticket</div>
+
+      <div style={{ background: "var(--bg1)", border: "1px solid var(--ln2)", borderRadius: 4, padding: "10px 14px", margin: "0 0 12px" }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: "var(--t1)", marginBottom: 4 }}>How ticketing works here</div>
+        <div style={{ fontSize: 11, color: "var(--t2)", lineHeight: 1.7 }}>
+          Lynx does not create tickets by itself. You choose a case that deserves one and click <b>open ticket</b> in its row
+          (or use the case view: intel panel &rarr; Actions &rarr; Open osTicket ticket). Lynx then stores the ticket number
+          on the case. The ticket itself &mdash; assignment, agent, replies, status &mdash; lives in osTicket.
+          <br />
+          <b>To assign a ticket:</b> open the osTicket queue, log in as <code>ostadmin</code>, open the ticket, then use
+          <b> Assign</b> in the ticket view to pick an Agent or Team. Case ownership (the owner column in Lynx) is a different
+          thing from ticket assignment.
+        </div>
       </div>
       {msg && (
         <div style={{ fontSize: 11, fontFamily: "var(--mono)", marginBottom: 8, color: msg.includes("ticket #") ? "var(--teal)" : "var(--red)" }}>{msg}</div>
@@ -97,7 +105,7 @@ export default function Tickets() {
                       </span>
                     ) : (
                       <a
-                        href={`http://localhost:8080/scp/tickets.php?number=${c.osticket_ticket_id}`}
+                        href={`http://localhost:8080/scp/tickets.php?a=search&query=${c.osticket_ticket_id}`}
                         target="_blank"
                         rel="noreferrer"
                         style={{ color: "var(--teal)", textDecoration: "none" }}
