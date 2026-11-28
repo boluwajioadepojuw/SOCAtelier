@@ -203,3 +203,12 @@ def test_current_shift_segment_boundaries():
     ]
     for when, expected in cases:
         assert wf.current_shift_segment(when) == expected
+
+
+def test_case_context_includes_priority_proposal():
+    assets = [{"host": "win-soc-01", "criticality": "high"}]
+    case = {"case_id": "CASE-X", "risk_score": 10000, "highest_severity": "HIGH",
+            "grouped_by": {"shared_host": "win-soc-01"},
+            "created_at": "2026-10-30T10:30:00"}
+    ctx = wf.case_context(case, assets)
+    assert ctx["priority_proposal"]["priority"] == "P1"

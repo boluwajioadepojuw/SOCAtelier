@@ -25,6 +25,16 @@ of guessing.
 
 ## 2. The analyst confirms or changes
 
+Where in Lynx: open a case, open the intel panel, go to **Actions** and find
+**Ticket classification**. The panel shows the process proposal, for example
+"Proposed: P1 (HIGH x HIGH)", with an **Accept proposal** button.
+
+The recommended order is: review the proposal -> accept or change it -> then
+create the ticket. Classification is not one of the ticket-first triage
+actions; it can be done before the ticket so the ticket carries the priority.
+If the ticket already exists, a later change is recorded in Lynx but cannot be
+pushed to osTicket by the current API.
+
 In the case view, Ticket classification:
 
 - category

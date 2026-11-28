@@ -100,6 +100,47 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
   const status = (selectedCase.status || "OPEN").toUpperCase()
   const closed = status === "CLOSED"
   const ticket = selectedCase.osticket_ticket_id
+  const proposal = selectedCase.priority_proposal
+
+  async function acceptProposal() {
+    if (!proposal?.priority) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const res = await classifyCase(
+        selectedCase.case_id,
+        {
+          category,
+          impact: (proposal.impact_basis || "MEDIUM") as "LOW" | "MEDIUM" | "HIGH",
+          urgency: (proposal.urgency_basis || "MEDIUM") as "LOW" | "MEDIUM" | "HIGH",
+        },
+        getAnalyst(),
+        "",
+      )
+      if (!res.ok) {
+        setMessage((res as unknown as { error?: string }).error || "Classification rejected")
+        return
+      }
+      patchCase({
+        ticket_category: res.classification.category,
+        impact: res.classification.impact,
+        urgency: res.classification.urgency,
+        priority: res.priority.priority,
+        priority_proposed: res.priority_proposed?.priority ?? null,
+        priority_decision: (res.priority_decision as "CONFIRMED" | "CHANGED") ?? null,
+        priority_reason: res.priority_reason ?? null,
+        priority_target_minutes: res.priority.response_target_minutes,
+      })
+      setMessage(
+        `Priority ${res.priority.priority} accepted from proposal ` +
+        `(${proposal.impact_basis} x ${proposal.urgency_basis}). Ticket SLA follows the P${res.priority.priority.slice(1)} topic.`
+      )
+    } catch (e) {
+      setMessage("Error: " + errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const btn = (text: string, key: string) => (
     <button
@@ -249,6 +290,29 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
       )}
 
       <div style={section}>Ticket classification</div>
+      {proposal?.priority && (
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6,
+          marginBottom: 6, padding: "6px 8px", background: "var(--bg3)",
+          border: "1px solid var(--ln2)", borderRadius: 3,
+        }}>
+          <div style={{ fontSize: 10, fontFamily: "var(--mono)", color: "var(--t2)", lineHeight: 1.5 }}>
+            Proposed: <b>{proposal.priority}</b>
+            <span style={{ color: "var(--t3)" }}> ({proposal.impact_basis} x {proposal.urgency_basis})</span>
+          </div>
+          <button
+            onClick={acceptProposal}
+            disabled={busy || closed || !!selectedCase.priority}
+            title={selectedCase.priority ? "Priority already confirmed for this case" : "Accept the process proposal"}
+            style={{
+              fontSize: 10, padding: "3px 8px", borderRadius: 3,
+              border: "1px solid var(--teal3)", background: "var(--teal2)", color: "var(--teal)",
+              cursor: (busy || closed || !!selectedCase.priority) ? "not-allowed" : "pointer",
+              opacity: (busy || closed || !!selectedCase.priority) ? 0.5 : 1, flexShrink: 0,
+            }}
+          >Accept proposal</button>
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
         <select value={category} onChange={e => setCategory(e.target.value)} style={{ ...input, marginBottom: 4 }}>
           {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -299,6 +363,7 @@ export default function WorkflowPanel({ selectedCase }: { selectedCase: Case }) 
       <div style={{ fontSize: 10, color: "var(--t3)", lineHeight: 1.5 }}>
         The process proposes a priority from detection severity x asset criticality.
         The analyst confirms it or changes impact/urgency, and a change needs a reason.
+        Do this before opening the ticket if you want the ticket to carry the priority.
         The ticket bridge uses the confirmed priority; the help topic for that
         priority sets the SLA (P1 1h, P2 4h, P3 8h, P4 24h). Without a
         classification the ticket falls back to the severity proposal.

@@ -39,6 +39,12 @@ export interface Case {
   impact?: string
   urgency?: string
   priority?: string
+  priority_proposal?: {
+    priority: string | null
+    impact_basis?: string
+    urgency_basis?: string
+    response_target_minutes?: number | null
+  } | null
   priority_proposed?: string | null
   priority_decision?: "CONFIRMED" | "CHANGED" | null
   priority_reason?: string | null

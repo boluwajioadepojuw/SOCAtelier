@@ -64,7 +64,9 @@ criticality. The analyst confirms it in the ticket classification or changes
 impact/urgency; a change needs a written reason. The ticket bridge uses the
 confirmed priority, and the matching help topic sets the SLA
 (P1 1h, P2 4h, P3 8h, P4 24h). Without a classification the ticket falls back
-to the severity proposal. Details: [PRIORITY_AND_SLA](../docs/PRIORITY_AND_SLA.md).
+to the severity proposal. Classification can be done before opening the
+ticket, so the ticket carries the confirmed priority. Details:
+[PRIORITY_AND_SLA](../docs/PRIORITY_AND_SLA.md).
 
 ## After the case
 
