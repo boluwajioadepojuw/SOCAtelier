@@ -40,7 +40,10 @@ sequenceDiagram
 
 ## What is inside
 
-- Elasticsearch + Kibana as the SIEM core
+- Elasticsearch 8.17 + Kibana 8.17 as the SIEM core: 732k ECS log documents,
+  29.8k Suricata NDR events, 1,442 prebuilt detection rules (98 enabled),
+  2,847 alerts and five imported Kibana dashboards. Full setup and usage:
+  [docker/elastic/README.md](docker/elastic/README.md)
 - Suricata on the gateway for network detection (lab rule SID 9000077 for
   internal RFC1918 SYN sweeps, which the stock ET ruleset ignores)
 - Sysmon (Windows) and Elastic Defend (Linux) endpoint telemetry
@@ -121,6 +124,7 @@ deduplication section that maps behaviors back to their root cause.
 ```bash
 cd docker/elastic
 docker compose up -d          # Elasticsearch + Kibana
+bash docker/elastic/start_kibana.sh   # start Kibana, import dashboards + saved searches
 python3 lynx/capture_telemetry_recorder/import_lab_bundle.py   # replay stored cases
 python3 lynx/backend_lynx_console/server.py               # Lynx API on :8000
 cd lynx/frontend-react && npm run dev   # console on :5173
@@ -128,6 +132,12 @@ cd lynx/frontend-react && npm run dev   # console on :5173
 
 The console works fully offline: case summaries and briefings are
 deterministic, no AI service required.
+
+Kibana is the SIEM analyst UI for this lab: http://localhost:5601 (login
+elastic, password in lynx/.env). It has the Discover data views, KQL saved
+searches, five dashboards and the Elastic Security alert queue used for alert
+triage. See [docker/elastic/README.md](docker/elastic/README.md) for the data
+views, saved searches, snapshots and retention.
 
 ## Related projects
 

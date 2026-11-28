@@ -32,8 +32,10 @@ services:
       - XPACK_SECURITY_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
       - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${KIBANA_SO_ENCRYPTION_KEY}
       - XPACK_REPORTING_ENCRYPTIONKEY=${KIBANA_REPORTING_KEY}
+      - NODE_OPTIONS=--max-old-space-size=1024
     ports:
       - "5601:5601"
+    mem_limit: 2300m
     depends_on:
       - elasticsearch
     networks:
