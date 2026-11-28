@@ -188,21 +188,6 @@ export default function Investigation() {
               )
             })()}
             <span style={{ color: "var(--t4)", fontSize: 10 }}>|</span>
-            {selectedCase.osticket_ticket_id != null && (
-              <>
-                <a href={"http://localhost:8080/scp/tickets.php?a=search&query=" + selectedCase.osticket_ticket_id}
-                   target="_blank" rel="noreferrer"
-                   style={{
-                     fontSize: 11, fontWeight: 700, fontFamily: "var(--mono)",
-                     color: "var(--teal)", textDecoration: "none",
-                     border: "1px solid var(--teal3, rgba(32,180,150,0.4))",
-                     borderRadius: 3, padding: "1px 7px", background: "rgba(32,180,150,0.08)",
-                   }}>
-                  osTicket #{selectedCase.osticket_ticket_id} 
-                </a>
-                <span style={{ color: "var(--t4)", fontSize: 10 }}>|</span>
-              </>
-            )}
             <span style={{ display: "flex", gap: 4 }}>
               {tactics.slice(0, 4).map(t => {
                 const key = (t as string).toLowerCase().slice(0, 4)

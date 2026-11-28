@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
-import { addCaseNote, assignCase, escalateCase, updateCaseStatus } from "../api"
+import { addCaseNote, assignCase, createTicket, escalateCase, updateCaseStatus } from "../api"
 import { getAnalyst } from "../analyst"
 import type { Case } from "../types"
 
@@ -36,6 +36,7 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
   const qc = useQueryClient()
   const [dialog, setDialog] = useState<Dialog>(null)
   const [busy, setBusy] = useState(false)
+  const [ticketBusy, setTicketBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
 
@@ -85,6 +86,27 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function doCreateTicket() {
+    if (ticketBusy) return
+    setTicketBusy(true)
+    setError(null)
+    setInfo(null)
+    try {
+      const r = await createTicket(selectedCase.case_id)
+      setSelectedCase({
+        ...selectedCase,
+        osticket_ticket_id: r.ticket_id,
+        ticket_system: r.local ? "lynx-local" : "osticket",
+      })
+      setInfo(r.already ? "Ticket #" + r.ticket_id + " already exists" : "Ticket #" + r.ticket_id + " created")
+      refresh(selectedCase.case_id)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setTicketBusy(false)
     }
   }
 
@@ -178,6 +200,30 @@ export default function CaseActions({ selectedCase, setSelectedCase }: {
       >
         {selectedCase.assignee ? "Owner: " + selectedCase.assignee + " (reassign)" : "Assign to me"}
       </button>
+      {selectedCase.osticket_ticket_id ? (
+        <a
+          href={"http://localhost:8080/scp/tickets.php?a=search&query=" + selectedCase.osticket_ticket_id}
+          target="_blank" rel="noreferrer"
+          title={selectedCase.ticket_system === "lynx-local"
+            ? "Local ticket record (osTicket was unreachable when it was created)"
+            : "Open this ticket in osTicket"}
+          style={{
+            fontSize: 11, padding: "4px 10px", borderRadius: 3, textDecoration: "none",
+            border: "1px solid var(--teal3)", background: "var(--teal2)", color: "var(--teal)",
+          }}
+        >Ticket #{String(selectedCase.osticket_ticket_id)}{selectedCase.ticket_system === "lynx-local" ? " (local)" : ""} &#8599;</a>
+      ) : (
+        <button
+          onClick={doCreateTicket}
+          disabled={ticketBusy}
+          title="Create the osTicket ticket for this case before you start working"
+          style={{
+            fontSize: 11, padding: "4px 10px", borderRadius: 3,
+            cursor: ticketBusy ? "not-allowed" : "pointer", opacity: ticketBusy ? 0.6 : 1,
+            border: "1px solid var(--amb3)", background: "var(--amb2)", color: "var(--amb)",
+          }}
+        >{ticketBusy ? "Opening..." : "Create ticket"}</button>
+      )}
       {btn("Add note", () => { reset(); setDialog("note") }, closed)}
       {btn("Escalate", () => { reset(); setDialog("escalate") }, closed || escalated)}
       {btn("Close case", () => { reset(); setDialog("close") }, closed)}
