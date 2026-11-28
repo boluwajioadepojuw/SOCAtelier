@@ -917,6 +917,16 @@ def _find_case(case_id):
     return hits[0]["_source"] if hits else None
 
 
+def _find_case_doc(case_id):
+    """Return (es_doc_id, case_source) for a case_id, or (None, None)."""
+    resp = es.search(index="lynx-cases", body={
+        "size": 1, "query": {"term": {"case_id.keyword": case_id}}})
+    hits = resp["hits"]["hits"]
+    if not hits:
+        return None, None
+    return hits[0]["_id"], hits[0]["_source"]
+
+
 def _update_case(case_id, script, params):
     """Apply a scripted update to one case; returns the updated doc count.
 
@@ -1099,7 +1109,7 @@ async def open_ticket(case_id: str):
     analyst still gets a ticket record: a clearly labelled LOCAL ticket stored in
     lynx-tickets (system=lynx-local). Nothing is automatic either way.
     """
-    case = _find_case(case_id)
+    doc_id, case = _find_case_doc(case_id)
     if not case:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found")
     if case.get("osticket_ticket_id"):
@@ -1139,7 +1149,7 @@ async def open_ticket(case_id: str):
         except Exception as exc:
             return {"ok": False, "error": f"cannot create ticket record: {exc}"}
 
-    updated = _update_case(case_id, (
+    updated = _update_case(doc_id or case_id, (
         "ctx._source.osticket_ticket_id = params.ticket; "
         "ctx._source.ticket_system = params.system; "
         "ctx._source.ticket_opened_at = params.now"), {

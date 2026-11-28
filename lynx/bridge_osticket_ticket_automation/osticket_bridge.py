@@ -77,35 +77,93 @@ def open_cases_without_ticket(limit=20):
     return [(h["_id"], h["_source"]) for h in resp["hits"]["hits"]]
 
 
+REQUESTER_NAME = "Lynx Detection"
+REQUESTER_EMAIL = "detections@lynxsoc.local"
+TICKET_TOPIC_ID = int(os.environ.get("OSTICKET_TOPIC_ID", "17"))
+
+PRIORITY_BY_SEVERITY = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
+TACTIC_TITLES = [
+    ("PERSISTENCE", "Persistence activity detected"),
+    ("CREDENTIAL_ACCESS", "Possible credential access"),
+    ("COLLECTION", "Suspicious collection activity"),
+    ("DISCOVERY", "Reconnaissance and command activity"),
+    ("EXECUTION", "Suspicious script execution"),
+]
+
+
+def _case_host(case):
+    asset = case.get("asset") or {}
+    grouped = case.get("grouped_by") or {}
+    return asset.get("host") or grouped.get("shared_host") or case.get("host") or "unknown host"
+
+
+def _ticket_subject(case, case_id):
+    tactics = [str(t).upper() for t in (case.get("tactics_seen") or case.get("tactics") or [])]
+    what = "Suspicious endpoint activity"
+    for tactic, title in TACTIC_TITLES:
+        if tactic in tactics:
+            what = title
+            break
+    return f"{what} on {_case_host(case)} ({case_id})"
+
+
+def _ticket_body(case, case_id):
+    asset = case.get("asset") or {}
+    grouped = case.get("grouped_by") or {}
+    host = _case_host(case)
+    tactics = ", ".join(case.get("tactics_seen") or case.get("tactics") or []) or "n/a"
+    lines = [
+        "Security alert from the Lynx detection pipeline",
+        "",
+        "Case: " + case_id,
+        "Severity: " + str(case.get("highest_severity") or "n/a"),
+        "Risk score: " + str(case.get("risk_score")),
+        "Host: " + host + " (criticality " + str(asset.get("criticality") or "n/a") + ")",
+        "Detections: " + str(case.get("behavior_count", len(case.get("behavior_ids", [])))) + " behaviours",
+        "Tactics: " + tactics,
+        "Time window: " + str(grouped.get("time_window") or "n/a"),
+        "Current status: " + str(case.get("status") or "OPEN"),
+        "",
+        "Summary",
+        case.get("case_summary") or "Lynx grouped these detections into one investigation.",
+        "",
+        "Triage steps",
+        "1. Confirm the process tree and parent chain of the flagged process.",
+        "2. Check the host for persistence artefacts and new services or scheduled tasks.",
+        "3. Correlate the same window with network and authentication telemetry.",
+        "4. Decide: confirm, contain, or document as a false positive.",
+        "",
+        "Handling",
+        "Tier 1: triage and evidence capture. Escalate to Tier 2 when confirmed.",
+        "Tier 2: scope, containment, eradication and recovery.",
+        "",
+        "Created by an analyst from Lynx; notes are added as the investigation progresses.",
+    ]
+    if case.get("triage_notes"):
+        lines += ["", "Existing analyst notes"]
+        for note in case["triage_notes"]:
+            lines.append("- " + str(note.get("actor") or "analyst") + ": " + str(note.get("note") or ""))
+    return "\n".join(lines)
+
+
 def ticket_payload(case_id, case):
-    """Build the osTicket API payload from a Lynx case document."""
-    title = case.get("title") or f"Lynx case {case_id}"
-    tactics = case.get("tactics", [])
-    host = case.get("host") or case.get("grouped_by", {}).get("host", "unknown")
+    """Build a professional osTicket payload from a Lynx case document.
 
-    body = (
-        f"Lynx case {case_id}\n"
-        f"Severity: {case.get('highest_severity', 'MEDIUM')}\n"
-        f"Host: {host}\n"
-        f"Tactics: {', '.join(tactics) if tactics else 'n/a'}\n"
-        f"Blast radius: {case.get('blast_radius')}\n\n"
-        f"Behaviors: {case.get('behavior_count', len(case.get('behavior_ids', [])))}\n"
-        f"Risk score: {case.get('risk_score')}\n\n"
-        f"Full case: {ES_URL}/lynx-cases/_doc/{case_id}"
-    )
-
+    Accepted osTicket API fields: source, alert, autorespond, topicId,
+    priorityId, message, plus the ticket/user form fields (subject, name, email).
+    Department and SLA come from the help topic, so they are not sent directly.
+    """
+    severity = str(case.get("highest_severity") or "MEDIUM").upper()
     return {
-        "alert": "1",  # osTicket API: HTTP API tickets are marked as alerts
+        "alert": "1",
         "autorespond": "0",
         "source": "API",
-        "name": title,
-        "email": "soc@example.com",
-        "subject": f"[Lynx {case.get('highest_severity', 'MED')}] {title}",
-        "phone": "",
-        "message": body,
-        "dept_id": OSTICKET_DEPT_ID,
-        "priority_id": OSTICKET_PRIORITY_ID,
-        "topic_id": OSTICKET_TOPIC_ID,
+        "name": REQUESTER_NAME,
+        "email": REQUESTER_EMAIL,
+        "subject": _ticket_subject(case, case_id),
+        "message": _ticket_body(case, case_id),
+        "topicId": TICKET_TOPIC_ID,
+        "priorityId": PRIORITY_BY_SEVERITY.get(severity, 2),
     }
 
 
@@ -158,7 +216,8 @@ def export_single(case_id):
     existing = case.get("osticket_ticket_id")
     if existing:
         return existing, None
-    ticket_id = export_case(doc_id or case_id, case)
+    # The subject/body must use CASE-xxx, not the internal Elasticsearch doc id.
+    ticket_id = export_case(case_id, case)
     if ticket_id is None:
         return None, "osTicket refused the ticket (see bridge output for the HTTP status)"
     mark_exported(doc_id or case_id, ticket_id)

@@ -9,27 +9,31 @@ import osticket_bridge
 
 def test_ticket_payload_shape():
     case = {
-        "title": "Suspicious login burst",
         "highest_severity": "HIGH",
-        "host": "web01",
-        "tactics": ["InitialAccess"],
-        "blast_radius": 2,
         "risk_score": 320.0,
-        "behavior_ids": ["b1", "b2", "b3"],
+        "behavior_count": 42,
+        "case_summary": "Suspicious login burst on web01",
+        "tactics_seen": ["PERSISTENCE"],
+        "grouped_by": {"shared_host": "web01", "time_window": "10:00-10:10"},
+        "asset": {"host": "web01", "criticality": "high"},
     }
     payload = osticket_bridge.ticket_payload("case-99", case)
-    assert payload["subject"].startswith("[Lynx HIGH]")
-    assert "Suspicious login burst" in payload["name"]
+    assert payload["subject"] == "Persistence activity detected on web01 (case-99)"
+    assert payload["name"] == "Lynx Detection"
+    assert payload["email"] == "detections@lynxsoc.local"
+    assert "Security alert from the Lynx detection pipeline" in payload["message"]
     assert "web01" in payload["message"]
-    assert "InitialAccess" in payload["message"]
-    assert payload["dept_id"] == "1"
-    assert "case-99" in payload["message"]
+    assert "PERSISTENCE" in payload["message"]
+    assert "42 behaviours" in payload["message"]
+    assert payload["topicId"] == 17
+    assert payload["priorityId"] == 3
 
 
 def test_ticket_payload_defaults_when_fields_missing():
     payload = osticket_bridge.ticket_payload("case-1", {})
-    assert payload["subject"].startswith("[Lynx MED]")
+    assert payload["subject"] == "Suspicious endpoint activity on unknown host (case-1)"
     assert "case-1" in payload["message"]
+    assert payload["priorityId"] == 2
 
 
 def test_api_path_matches_osticket_1_17():
@@ -40,8 +44,11 @@ def test_api_path_matches_osticket_1_17():
 def test_payload_carries_required_osticket_ids():
     payload = osticket_bridge.ticket_payload("case-7", {"highest_severity": "LOW"})
     assert payload["alert"] == "1"
-    assert payload["dept_id"] and payload["topic_id"] and payload["priority_id"]
+    assert payload["topicId"] == 17
+    assert payload["priorityId"] == 1
     assert payload["source"] == "API"
+    # Department and SLA come from the help topic, not from unsupported API fields.
+    assert "dept_id" not in payload and "sla_id" not in payload
 
 
 def test_api_key_bootstrap_script_present():

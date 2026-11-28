@@ -1,0 +1,31 @@
+<!doctype html><html><body style="margin:0">
+<div id="out" style="position:fixed;inset:0;z-index:99;background:#fff;overflow:auto;padding:12px;font:12px/1.5 monospace;white-space:pre-wrap"></div>
+<iframe id="f" src="/" style="width:1440px;height:840px;border:0"></iframe>
+<img src="http://127.0.0.1:9990/slow.png" style="display:none">
+<script>
+var f=document.getElementById('f');var out=document.getElementById('out');var res=[];
+function buttons(d){return [...d.querySelectorAll('button')].map(function(b){return {t:b.textContent.trim(),d:b.disabled}}).filter(function(b){return /Ticket|Assign|note|Escalate|Close|Owner/i.test(b.t)});}
+f.addEventListener('load',function(){
+ var d=f.contentDocument;
+ setTimeout(function(){
+   var spans=[...d.querySelectorAll('span')].filter(function(x){return x.textContent.trim()==='CASE-TEST-UI'});
+   res.push('queue span found: '+spans.length);
+   if(spans[0]){spans[0].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:d.defaultView}));}
+ },2500);
+ setTimeout(function(){
+   var t=d.body.innerText; var i=t.indexOf('CASE-TEST-UI');
+   res.push('CASE VIEW TEXT:\n'+t.slice(i,i+500));
+   res.push('BUTTONS BEFORE: '+JSON.stringify(buttons(d)));
+   var c=[...d.querySelectorAll('button')].filter(function(b){return b.textContent.trim()==='Create ticket'})[0];
+   res.push('create button present: '+!!c+(c?' disabled: '+c.disabled:''));
+   if(c&&!c.disabled){c.click();res.push('clicked create');}
+ },4500);
+ setTimeout(function(){
+   var t=d.body.innerText;
+   res.push('BUTTONS AFTER: '+JSON.stringify(buttons(d)));
+   var m=t.match(/Ticket #\d+/); res.push('ticket in UI: '+(m?m[0]:'none'));
+   var i=t.indexOf('CASE-TEST-UI'); res.push('HEADER AFTER:\n'+t.slice(i,i+300));
+   out.textContent=res.join('\n\n');
+ },9500);
+});
+</script></body></html>
