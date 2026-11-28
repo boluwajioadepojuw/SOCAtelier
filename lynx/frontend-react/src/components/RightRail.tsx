@@ -60,11 +60,15 @@ function BriefingPanel({ data }: { data: BriefingData | undefined }) {
         {b?.summary}
       </div>
       <div style={{ fontSize: 10, fontFamily: "var(--mono)", letterSpacing: "normal", color: "var(--t3)", textTransform: "none", marginBottom: 5 }}>
-        Playbook - click a step to run it
+        Procedure steps - click to open the matching view
+      </div>
+      <div style={{ fontSize: 9, color: "var(--t3)", lineHeight: 1.5, marginBottom: 6 }}>
+        Guidance only. No action is executed from this panel: containment,
+        escalation and closure are separate human actions with an audit trail.
       </div>
       {steps.map((step: string, i: number) => (
         <button key={i} onClick={() => runStep(i)}
-          title="Run this playbook step"
+          title="Open the view for this procedure step"
           style={{
             display: "flex", gap: 6, marginBottom: 4, width: "100%", textAlign: "left",
             background: i === 0 ? "var(--bg4)" : "transparent", border: "1px solid var(--ln)",

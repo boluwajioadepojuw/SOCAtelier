@@ -18,6 +18,10 @@ This is a lab. Read this before presenting it as production experience.
 - No real containment: no host isolation, no firewall change, no EDR response
   action. Containment steps in reports are documented decisions, not executed
   production actions.
+- Procedure steps in the briefing panel are guidance. Clicking one opens the
+  matching view; it does not execute the step. Every real action (assign, note,
+  ticket, escalate, close) is a separate human action recorded in the action
+  log.
 - No real 24x7 staffing. Shift segments exist in the console to model handover.
 - No email ingestion, no client portal integration beyond osTicket.
 
