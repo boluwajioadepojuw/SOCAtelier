@@ -54,20 +54,56 @@ const MAX_NODES = 60
 const EMPTY_COLLAPSED = new Set<string>()
 
 const TIER_COLOR = {
-  root: { fill: "#eef0f3", stroke: "#9aa1ab", text: "#1f2329" },
-  red:  { fill: "#fdecea", stroke: "#b42318", text: "#912018" },
-  blue: { fill: "#eaf1fd", stroke: "#1a56db", text: "#17409c" },
-  disc: { fill: "#f0edfb", stroke: "#5b4bb7", text: "#44368f" },
+  root: { fill: "#e6eaf0", stroke: "#8b95a4", text: "#1f2329" },   // observed, not flagged
+  red:  { fill: "#fdecea", stroke: "#b42318", text: "#912018" },   // detected high/critical
+  blue: { fill: "#eaf1fd", stroke: "#1a56db", text: "#17409c" },   // detected medium/low
+  disc: { fill: "#f0edfb", stroke: "#5b4bb7", text: "#44368f" },   // discovery
+}
+type Tier = "root" | "red" | "blue" | "disc"
+
+function behaviorMaps(behaviors: Behavior[]) {
+  const byPid = new Map<string, Behavior>()
+  const byName = new Map<string, Behavior[]>()
+  for (const b of behaviors) {
+    const pid = b.pid ?? b.process_pid
+    if (pid !== null && pid !== undefined) byPid.set(String(pid), b)
+    const raw = b.image || b.process_name || ""
+    const name = raw.split(/[\\/]/).pop()?.toLowerCase() || ""
+    if (name) {
+      if (!byName.has(name)) byName.set(name, [])
+      byName.get(name)!.push(b)
+    }
+  }
+  return { byPid, byName }
 }
 
-const RED_PROCS = new Set(["powershell.exe","pwsh.exe","cmd.exe","wscript.exe","cscript.exe","mshta.exe","regsvr32.exe","rundll32.exe","cmstp.exe","schtasks.exe","reg.exe","bash","sh","curl","wget","python","python3","ncat","nc"])
-const DISC_PROCS = new Set(["whoami.exe","ipconfig.exe","netstat.exe","netsh.exe","wmic.exe","systeminfo.exe","hostname.exe","quser.exe","qwinsta.exe","net.exe","nbtstat.exe","arp.exe","nmap"])
+// The tree colour now means evidence, not a hard-coded list of binary names:
+//   red  = detector flagged this process (HIGH/CRITICAL)
+//   blue = detector flagged it at MEDIUM/LOW
+//   disc = detector flagged a DISCOVERY tactic
+//   grey = observed in telemetry, no detection on this process
+function nodeBehavior(node: ApiNode, maps: ReturnType<typeof behaviorMaps>): Behavior | undefined {
+  const pid = node.pid !== undefined && node.pid !== null ? String(node.pid) : node.id
+  const byPid = maps.byPid.get(pid)
+  if (byPid) return byPid
+  const name = (node.name || "").split(/[\\/]/).pop()?.toLowerCase() || ""
+  const candidates = maps.byName.get(name)
+  if (!candidates || !candidates.length) return undefined
+  if (!node.ts) return candidates[0]
+  const ref = new Date(node.ts).getTime()
+  return [...candidates].sort((a, b) =>
+    Math.abs(new Date(a.timestamp || 0).getTime() - ref) - Math.abs(new Date(b.timestamp || 0).getTime() - ref)
+  )[0]
+}
 
-function getTier(node: ApiNode): "root" | "red" | "blue" | "disc" {
-  const name = (node.name || "").toLowerCase()
-  if (RED_PROCS.has(name)) return "red"
-  if (DISC_PROCS.has(name)) return "disc"
-  return "root"
+function tierFor(node: ApiNode, maps: ReturnType<typeof behaviorMaps>): Tier {
+  const b = nodeBehavior(node, maps)
+  if (!b) return "root"
+  const sev = (b.severity || "").toUpperCase()
+  const tactic = (b.tactic || "").toUpperCase()
+  if (tactic === "DISCOVERY") return "disc"
+  if (sev === "HIGH" || sev === "CRITICAL") return "red"
+  return "blue"
 }
 
 const BOOT_NOISE = new Set(["smss.exe","wininit.exe","services.exe","svchost.exe",
@@ -75,7 +111,8 @@ const BOOT_NOISE = new Set(["smss.exe","wininit.exe","services.exe","svchost.exe
 
 // Layout the tree top-down. Children are placed under the parent, the parent is
 // centred over them (classic process-tree layout used by EDR consoles).
-function buildGraph(data: ApiTreeData, collapsedIds: Set<string>): { flatNodes: FlatNode[]; edges: Edge[] } | null {
+function buildGraph(data: ApiTreeData, collapsedIds: Set<string>, behaviors: Behavior[] = []): { flatNodes: FlatNode[]; edges: Edge[] } | null {
+  const maps = behaviorMaps(behaviors)
   if (!data.nodes || data.nodes.length === 0) return null
 
   const byId = new Map<string, ApiNode>()
@@ -94,8 +131,8 @@ function buildGraph(data: ApiTreeData, collapsedIds: Set<string>): { flatNodes: 
   const hotDesc = new Map<string, number>()
   function countHot(id: string, depth: number): number {
     if (depth > 12) return 0
-    const tier = getTier(byId.get(id) || { id })
-    const self = tier === "red" || tier === "disc" ? 1 : 0
+    const tier = tierFor(byId.get(id) || { id }, maps)
+    const self = tier !== "root" ? 1 : 0
     const total = self + (childMap.get(id) || []).reduce((sum, c) => sum + countHot(c, depth + 1), 0)
     hotDesc.set(id, total)
     return total
@@ -157,7 +194,7 @@ function buildGraph(data: ApiTreeData, collapsedIds: Set<string>): { flatNodes: 
 
     const idx = flatNodes.length
     idToIdx.set(id, idx)
-    const tier = getTier(node)
+    const tier = tierFor(node, maps)
     flatNodes.push({
       idx,
       id,
@@ -196,7 +233,8 @@ function buildGraph(data: ApiTreeData, collapsedIds: Set<string>): { flatNodes: 
 // Initial view: collapse every branch except the chain from the root to the
 // hottest attack process. The analyst expands what is interesting, the same way
 // EDR consoles open a process tree.
-function initialCollapsedIds(data: ApiTreeData): Set<string> {
+function initialCollapsedIds(data: ApiTreeData, behaviors: Behavior[] = []): Set<string> {
+  const maps = behaviorMaps(behaviors)
   const byId = new Map<string, ApiNode>()
   data.nodes.forEach(n => byId.set(n.id, n))
   const childMap = new Map<string, string[]>()
@@ -210,8 +248,8 @@ function initialCollapsedIds(data: ApiTreeData): Set<string> {
   const hotDesc = new Map<string, number>()
   function countHot(id: string, depth: number): number {
     if (depth > 12) return 0
-    const tier = getTier(byId.get(id) || { id })
-    const self = tier === "red" || tier === "disc" ? 1 : 0
+    const tier = tierFor(byId.get(id) || { id }, maps)
+    const self = tier !== "root" ? 1 : 0
     const total = self + (childMap.get(id) || []).reduce((sum, c) => sum + countHot(c, depth + 1), 0)
     hotDesc.set(id, total)
     return total
@@ -249,12 +287,12 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
   // without a setState-in-effect.
   const [collapseState, setCollapseState] = useState<{ key: string; ids: Set<string> }>({ key: "", ids: EMPTY_COLLAPSED })
   const initialCollapsed = useMemo(
-    () => (treeData ? initialCollapsedIds(treeData) : EMPTY_COLLAPSED),
-    [treeData]
+    () => (treeData ? initialCollapsedIds(treeData, behaviors) : EMPTY_COLLAPSED),
+    [treeData, behaviors]
   )
   const collapsedIds = collapseState.key === treeKey ? collapseState.ids : initialCollapsed
 
-  const graph = useMemo(() => (treeData ? buildGraph(treeData, collapsedIds) : null), [treeData, collapsedIds])
+  const graph = useMemo(() => (treeData ? buildGraph(treeData, collapsedIds, behaviors) : null), [treeData, collapsedIds, behaviors])
   const flatNodes = useMemo(() => graph?.flatNodes ?? [], [graph])
   const edges = useMemo(() => graph?.edges ?? [], [graph])
 
@@ -327,7 +365,7 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       const isSel = n.idx === s.selected
       const isHov = n.idx === s.hovered
       const inPath = hotPath.has(n.idx)
-      const alpha = !hasActive ? 1 : inPath ? 1 : 0.45
+      const alpha = !hasActive ? 1 : inPath ? 1 : 0.6
 
       ctx.globalAlpha = alpha
       ctx.fillStyle = isSel ? "#e7f5f0" : tc.fill
@@ -553,7 +591,12 @@ export default function ProcessTree({ treeData, behaviors = [], note }: { treeDa
       }} />
 
       <div style={{ position: "absolute", bottom: 28, left: 14, display: "flex", gap: 12, pointerEvents: "none" }}>
-        {[{ color: "#e5534b", label: "Execution / Shell" }, { color: "#7b6dd4", label: "Discovery" }, { color: "#9aa1ab", label: "Other process" }].map(({ color, label }) => (
+        {[
+          { color: "#b42318", label: "Detected (high/critical)" },
+          { color: "#1a56db", label: "Detected (medium/low)" },
+          { color: "#5b4bb7", label: "Discovery detected" },
+          { color: "#8b95a4", label: "Observed - not flagged" },
+        ].map(({ color, label }) => (
           <div key={label} style={{ display: "flex", alignItems: "center", gap: 5 }}>
             <div style={{ width: 8, height: 8, borderRadius: 1, background: color, flexShrink: 0 }} />
             <span style={{ fontSize: 9, fontFamily: "var(--mono)", color: "var(--t3)" }}>{label}</span>
