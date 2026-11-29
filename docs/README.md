@@ -12,6 +12,7 @@ actually writes during and after a shift.
 | [DAILY_OPERATIONS_REPORT](templates/DAILY_OPERATIONS_REPORT.md) | Daily SOC/NOC report | shift lead / manager |
 | [KPI](KPI.md) | Definitions and how to measure them | analyst, shift lead |
 | [PRIORITY_AND_SLA](PRIORITY_AND_SLA.md) | How priority is proposed, confirmed, and mapped to ticket SLA | analyst, shift lead |
+| [TICKETING_FLOW](TICKETING_FLOW.md) | How SOC, NOC and this project handle tickets, with flow diagrams | everyone |
 | [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) | What this lab is not | everyone, before a demo |
 
 ## Worked examples

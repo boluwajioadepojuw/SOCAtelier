@@ -125,8 +125,8 @@ deduplication section that maps behaviors back to their root cause.
 ## Documentation
 
 The paperwork side is in [docs/](docs/README.md): case closeout, shift handover,
-daily SOC/NOC report, priority/SLA definitions, KPI definitions and known
-limitations, with worked examples from this lab. The raw records live in the console (notes, action log),
+daily SOC/NOC report, priority/SLA definitions, ticketing flow diagrams, KPI
+definitions and known limitations, with worked examples from this lab. The raw records live in the console (notes, action log),
 osTicket (tickets) and Kibana (alerts).
 
 ## Running it

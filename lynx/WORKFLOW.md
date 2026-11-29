@@ -77,6 +77,7 @@ The console records the decision. The paperwork that goes with it is in
 - [Shift handover](../docs/templates/SHIFT_HANDOVER.md) at the end of the shift
 - [Daily operations report](../docs/templates/DAILY_OPERATIONS_REPORT.md)
 - [Priority and SLA](../docs/PRIORITY_AND_SLA.md)
+- [Ticketing flow: SOC, NOC and this project](../docs/TICKETING_FLOW.md)
 - [KPI definitions](../docs/KPI.md) (definitions now, measurement next)
 - [Known limitations](../docs/KNOWN_LIMITATIONS.md) before any demo
 
