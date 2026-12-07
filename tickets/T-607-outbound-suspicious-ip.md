@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 | --- | --- |
-| Ticket | #607 |
+| Ticket | T-607 (scenario, not an osTicket number) |
 | Data / ora | 28/11/2026 15:02 (Europe/Rome) |
 | Stato | Escalato a L2 |
 | Priorità | P2 |

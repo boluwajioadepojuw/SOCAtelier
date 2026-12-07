@@ -1,6 +1,6 @@
-# Chiusura — ticket #601 (email di phishing)
+# Chiusura — ticket T-601 (email di phishing)
 
-**Decisione:** chiuso — tentativo di phishing bloccato, nessun impatto.
+**Decisione:** chiuso — tentativo di phishing riconosciuto, nessun impatto; il blocco del dominio è stato proposto, non eseguito su produzione.
 
 ## Motivo
 

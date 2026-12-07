@@ -9,7 +9,7 @@ SLA, note di triage, decisione e nota per il passaggio di consegne.
 | Cartella / file | Contenuto |
 | --- | --- |
 | T-601 .. T-608 | 8 ticket di triage |
-| [closeouts/](closeouts/) | 3 chiusure formalizzate (falso positivo / benigno / contenuto) |
+| [closeouts/](closeouts/) | 3 chiusure formalizzate (falso positivo / benigno / contenimento deciso) |
 | [escalations/](escalations/) | 1 pacchetto di escalation completo per L2 |
 | [reports/](reports/) | 1 passaggio di consegne compilato + 1 report giornaliero |
 | [KPI-DEFINITIONS.md](KPI-DEFINITIONS.md) | Definizioni dei KPI usati nel report giornaliero |
@@ -19,7 +19,7 @@ SLA, note di triage, decisione e nota per il passaggio di consegne.
 | Ticket | Scenario | ATT&CK | Priorità | Decisione |
 | --- | --- | --- | --- | --- |
 | [T-601](T-601-phishing-email.md) | Email di phishing segnalata dall'utente | T1566.001 | P3 | Chiuso — benigno |
-| [T-602](T-602-failed-logon-spray.md) | Raffica di login falliti (4625) | T1110 | P2 | Chiuso — contenuto, nessun accesso |
+| [T-602](T-602-failed-logon-spray.md) | Raffica di login falliti (4625) | T1110 | P2 | Chiuso — nessun accesso; contenimento deciso |
 | [T-603](T-603-encoded-powershell.md) | PowerShell con comando codificato | T1059.001, T1027 | P2 | Chiuso — benigno documentato |
 | [T-604](T-604-new-local-admin.md) | Nuovo account locale amministratore | T1136.001 | P1 | Escalato a L2 |
 | [T-605](T-605-scheduled-task.md) | Scheduled task creata da shell | T1053.005 | P3 | In osservazione |
@@ -43,6 +43,17 @@ Sono ticket reali del laboratorio, generati dalla bridge Lynx e dagli utenti di 
 
 ![Ticket servizio NOC](screenshots/osticket-shared-drive.png)
 *#510386 — shared drive non raggiungibile: il lato NOC/service desk dello stesso ambiente.*
+
+## Provenance
+
+- T-601 to T-608 are **scenario tickets** written from controlled lab runs. The
+  T- IDs are not osTicket numbers.
+- The four screenshots are from the real osTicket instance used in the lab.
+- There is no production containment in this lab. IP blocks and isolation are
+  documented decisions or proposed actions, not executed firewall/EDR changes.
+- No real client data is used. The scenarios are labelled as controlled.
+- The ticketing logic in the console is real: ticket-first gate, priority
+  confirmation, assigned notes, escalation pack and closure reason.
 
 ## Regole del gioco
 

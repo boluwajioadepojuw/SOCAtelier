@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 | --- | --- |
-| Ticket | #608 |
+| Ticket | T-608 (scenario, not an osTicket number) |
 | Data / ora | 28/11/2026 16:10 (Europe/Rome) |
 | Stato | Chiuso — evidenza insufficiente |
 | Priorità | P4 |

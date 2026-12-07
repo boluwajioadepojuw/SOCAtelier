@@ -1,4 +1,4 @@
-# Pacchetto di escalation — ticket #604
+# Pacchetto di escalation — ticket T-604
 
 **Destinatario:** L2 SOC / Incident Response
 **Ora escalation:** 28/11/2026 11:35 (Europe/Rome)
@@ -19,7 +19,7 @@ nell'inventario degli account approvati e non c'e' un change associato.
 | 11:18:44 | net.exe user svc_backup2 /add — padre cmd.exe | Sysmon EID 1 (Elastic) |
 | 11:19:02 | net localgroup administrators svc_backup2 /add | Sysmon EID 1 |
 | 11:19:10 | Alert Sigma lynx-account-created | Elastic Security |
-| 11:23 | Presa in carico e validazione | Ticket #604 |
+| 11:23 | Presa in carico e validazione | Ticket T-604 |
 | 11:35 | Escalation a L2 | Questo pacchetto |
 
 ## 3. Asset e utente

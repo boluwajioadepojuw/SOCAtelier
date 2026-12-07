@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 | --- | --- |
-| Ticket | #604 |
+| Ticket | T-604 (scenario, not an osTicket number) |
 | Data / ora | 28/11/2026 11:20 (Europe/Rome) |
 | Stato | Escalato a L2 |
 | Priorità | P1 (impatto alto, urgenza alta) |

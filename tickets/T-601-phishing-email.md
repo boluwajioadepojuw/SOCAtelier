@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 | --- | --- |
-| Ticket | #601 |
+| Ticket | T-601 (scenario, not an osTicket number) |
 | Data / ora | 28/11/2026 09:12 (Europe/Rome) |
 | Stato | Chiuso |
 | Priorità | P3 (impatto basso, urgenza media) |
@@ -33,9 +33,9 @@ pulsante "Accedi". Mittente apparentemente interno, link a un dominio diverso.
 
 ## Decisione
 
-**CHIUSO — benigno per l'ambiente, tentativo di phishing bloccato.** Nessuna credenziale
-inserita, nessuna richiesta al dominio. Email segnalata e dominio proposto per il blocco
-sul gateway. Vedi [closeouts/CLOSE-601](closeouts/CLOSE-601-phishing-benign.md).
+**CHIUSO — benigno per l'ambiente: tentativo di phishing riconosciuto, nessuna credenziale
+inserita e nessuna richiesta al dominio.** Il dominio è stato proposto per il blocco sul
+gateway; nel laboratorio il blocco non viene eseguito su un firewall di produzione. Vedi [closeouts/CLOSE-601](closeouts/CLOSE-601-phishing-benign.md).
 
 ## Prova visiva
 

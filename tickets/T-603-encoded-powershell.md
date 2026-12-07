@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 | --- | --- |
-| Ticket | #603 |
+| Ticket | T-603 (scenario, not an osTicket number) |
 | Data / ora | 28/11/2026 10:05 (Europe/Rome) |
 | Stato | Chiuso |
 | Priorità | P2 |

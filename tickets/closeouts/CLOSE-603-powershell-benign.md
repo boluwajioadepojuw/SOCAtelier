@@ -1,4 +1,4 @@
-# Chiusura — ticket #603 (PowerShell codificato)
+# Chiusura — ticket T-603 (PowerShell codificato)
 
 **Decisione:** chiuso — attivita' amministrativa documentata.
 

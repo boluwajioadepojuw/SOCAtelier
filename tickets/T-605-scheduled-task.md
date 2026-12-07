@@ -2,7 +2,7 @@
 
 | Campo | Valore |
 | --- | --- |
-| Ticket | #605 |
+| Ticket | T-605 (scenario, not an osTicket number) |
 | Data / ora | 28/11/2026 12:03 (Europe/Rome) |
 | Stato | In osservazione |
 | Priorità | P3 |
