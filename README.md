@@ -178,9 +178,10 @@ blue-team work from different angles:
 - [IocVerdict](https://github.com/boluwajioadepojuw/IocVerdict) - separate IOC
   enrichment and scoring tool. It could feed an intel panel, but today it is
   not wired into the console.
-- [DomainSieve](https://github.com/boluwajioadepojuw/DomainSieve) - separate
-  NRD feed to Suricata rules pipeline. It is not loaded by this lab's gateway
-  and is not integrated here.
+- [DomainSieve](https://github.com/boluwajioadepojuw/DomainSieve) - NRD feed to
+  Suricata rules pipeline. The generated rules can be staged into this lab's
+  vm-lab gateway with scripts/load_domain_sieve_rules.sh. Staging is manual,
+  not automatic.
 - [ArpSieve](https://github.com/boluwajioadepojuw/ArpSieve) - separate
   ARP-spoofing monitor on the local segment. Its alerts are not ingested by
   this lab.

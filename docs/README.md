@@ -14,6 +14,7 @@ actually writes during and after a shift.
 | [PRIORITY_AND_SLA](PRIORITY_AND_SLA.md) | How priority is proposed, confirmed, and mapped to ticket SLA | analyst, shift lead |
 | [TICKETING_FLOW](TICKETING_FLOW.md) | How SOC, NOC and this project handle tickets, with flow diagrams | everyone |
 | [DATA_QUALITY](DATA_QUALITY.md) | Severity/risk reconciliation, before-and-after values, remaining record gaps | analyst, reviewer |
+| [DOMAIN_SIEVE_INTEGRATION](DOMAIN_SIEVE_INTEGRATION.md) | Generated DomainSieve rules staged into the Suricata gateway, with validation evidence | detection, platform |
 | [KNOWN_LIMITATIONS](KNOWN_LIMITATIONS.md) | What this lab is not | everyone, before a demo |
 
 ## Worked examples
