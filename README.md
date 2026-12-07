@@ -6,6 +6,17 @@ A home SOC lab I built to practice the L1 loop end to end: take logs in,
 find the bad stuff, work the case, write it up. Everything runs on one
 machine with Docker; nothing here needs a second PC or a paid license.
 
+## What this is, and what it is not
+
+- It is a **single-machine lab**: live captures from this Linux machine and a
+  Windows VM, plus archived replay data. There are no production clients.
+- The **L1 workflow is real in the lab**: ticket-first, notes, priority and
+  SLA, escalation with a handoff pack, closure with a written reason,
+  shift handover and closeout.
+- It is **not a production SOC**, not a multi-client managed service, and it
+  does not perform real containment. Those limits are listed in
+  [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+
 ## Screenshots
 
 Captured from the live console in October 2026. The queue counts in the
@@ -36,7 +47,7 @@ sequenceDiagram
     G->>C: case (host + 10min window + risk)
     C->>A: queue, process tree, cross-layer context
     A->>A: triage: confirm, scope, decide
-    A->>T: escalate (alert-to-ticket bridge)
+    A->>T: open ticket (ticket-first) / escalate with handoff
     A->>C: write the investigation report
 ```
 
@@ -53,8 +64,9 @@ sequenceDiagram
   trees, cross-layer timeline, hunt templates, analyst action trail, and a
   phishing triage tab (paste headers/body, extract indicators, map to
   MITRE - deterministic, offline)
-- osTicket as the alert-to-ticket bridge — the same loop a real SOC L1
-  works every day (closeout and handover templates in [docs/](docs/README.md)). Real osTicket setup and the API-key repair
+- osTicket as the ticketing system — the same loop a real SOC L1 works every
+  day (closeout and handover templates in [docs/](docs/README.md)). Real
+  osTicket setup and the API-key repair
   (the 401 that breaks ticketing): [docker/osticket/README.md](docker/osticket/README.md).
   Ticketing and closure are **100% human**:
   no bulk export, no automatic status change; the analyst owns the queue
@@ -76,8 +88,8 @@ sequenceDiagram
 
 ## Detection content
 
-- 97 Sysmon detection rules mapped to MITRE ATT&CK
-  (detection-rules/lynx-detection-rules.ndjson)
+- 97 detection rules mapped to MITRE ATT&CK: 88 Sysmon, 5 Suricata and
+  4 Zeek (detection-rules/lynx-detection-rules.ndjson)
 - 29 Sigma rules, portable versions of the same detections (sigma-rules/),
   checked in CI by [SigScope](https://github.com/boluwajioadepojuw/SigScope): ATT&CK coverage gate + backlog artifact
 - detections exercised with Atomic Red Team runs
