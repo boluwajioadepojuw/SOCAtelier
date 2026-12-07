@@ -4,9 +4,12 @@ This is a lab. Read this before presenting it as production experience.
 
 ## Data
 
-- Windows cases are archived replays from earlier lab runs. Raw Sysmon event
-  bodies are not stored for every case, so some process trees are rebuilt from
-  the persisted behaviour records.
+- The six June Windows cases came from a live Atomic Red Team run, but the
+  shipped evidence is archived replay: raw Sysmon bodies were not fully
+  archived, so some process trees are rebuilt from behaviour records.
+- The October win-soc-01 cases are live-lab captures. CASE-011 and CASE-013
+  include raw process and NDR documents; CASE-010 and CASE-012 are
+  behaviour-only/partial.
 - Linux cases were recorded live on this machine.
 - The lab bundle can restore the dataset without the original Docker volume.
 - Kibana alert counts are historical plus a small live feed from the Windows

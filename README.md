@@ -159,13 +159,16 @@ deduplication section that maps behaviors back to their root cause.
 
 ## Data notes (read this before judging the repo)
 
-- The Linux cases are live: the commands really ran on this machine and
-  the recorder captured real processes, pids and timestamps.
-- The Windows cases are archived replays of earlier lab runs: stored JSON
-  re-imported into Elasticsearch. Raw Sysmon event bodies were not
-  archived, so the console rebuilds process trees from the persisted
-  behavior records. Every Windows report says so.
-- All of it is a controlled simulation. No real victims, no real
+- The six June Windows cases (CASE-001..006) came from a live Atomic Red
+  Team run, but the shipped case evidence is an archived replay: raw Sysmon
+  bodies were not fully archived, so process trees are rebuilt from the
+  persisted behaviour records.
+- The October win-soc-01 cases are live-lab captures: CASE-011 and CASE-013
+  include raw process and NDR documents; CASE-010 and CASE-012 are
+  behaviour-only/partial. The case banner shows the origin and raw/NDR counts.
+- The Linux cases are live: the commands really ran on this machine and the
+  recorder captured real processes, pids and timestamps.
+- All of it is a controlled simulation. No real victims and no real
   infrastructure.
 
 ## Screenshots
