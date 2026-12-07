@@ -37,6 +37,12 @@ pulsante "Accedi". Mittente apparentemente interno, link a un dominio diverso.
 inserita, nessuna richiesta al dominio. Email segnalata e dominio proposto per il blocco
 sul gateway. Vedi [closeouts/CLOSE-601](closeouts/CLOSE-601-phishing-benign.md).
 
+## Prova visiva
+
+Ticket reale nell'istanza osTicket del laboratorio: **#510384** "Phishing email reported -
+possible credential harvesting", priorità High, SLA P2 (4 ore), con thread e dettagli
+dell'email — [screenshot](screenshots/osticket-phishing.png).
+
 ## Nota per il passaggio di consegne
 
 - Nessuna azione pendente.

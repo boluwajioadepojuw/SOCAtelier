@@ -44,6 +44,12 @@ Risultato: due eventi a 11:18:44 e 11:19:02, padre cmd.exe, utente admin.lab.
 **ESCALATO a L2** — creazione di account amministratore non autorizzata, possibile
 persistenza. Pacchetto: [escalations/ESC-604](escalations/ESC-604-new-local-admin.md).
 
+## Prova visiva
+
+Esempio reale di ticket con priorità alta e flag di scadenza nel osTicket del laboratorio:
+**#683296** (CASE-012, possible credential access, priorità Emergency) —
+[screenshot](screenshots/osticket-credential-access.png).
+
 ## Nota per il passaggio di consegne
 
 - In attesa di L2; non chiudere.

@@ -27,6 +27,23 @@ SLA, note di triage, decisione e nota per il passaggio di consegne.
 | [T-607](T-607-outbound-suspicious-ip.md) | Connessione in uscita verso IP sospetto | T1071 | P2 | Escalato a L2 |
 | [T-608](T-608-usb-file-copy.md) | Copia file su supporto rimovibile (policy) | T1052 | P4 | Chiuso — evidenza insufficiente |
 
+## Prove visive (istanza osTicket del laboratorio)
+
+Screenshot presi dall'istanza osTicket in esecuzione (http://localhost:8080), non ricostruiti.
+Sono ticket reali del laboratorio, generati dalla bridge Lynx e dagli utenti di test.
+
+![Coda ticket](screenshots/osticket-queue.png)
+*Coda "Open": 14 ticket con priorità, assegnatario, SLA e flag di scadenza.*
+
+![Ticket phishing](screenshots/osticket-phishing.png)
+*#510384 — phishing segnalato: priorità High, SLA P2 (4 ore), thread con richiesta e dettagli dell'email.*
+
+![Ticket credential access](screenshots/osticket-credential-access.png)
+*#683296 — possible credential access (CASE-012): priorità Emergency, ticket in carico a SOC Tier 1.*
+
+![Ticket servizio NOC](screenshots/osticket-shared-drive.png)
+*#510386 — shared drive non raggiungibile: il lato NOC/service desk dello stesso ambiente.*
+
 ## Regole del gioco
 
 - Ogni decisione è motivata: "chiuso" senza motivo non è una decisione.
