@@ -92,6 +92,7 @@ sequenceDiagram
   4 Zeek (detection-rules/lynx-detection-rules.ndjson)
 - 29 Sigma rules, portable versions of the same detections (sigma-rules/),
   checked in CI by [SigScope](https://github.com/boluwajioadepojuw/SigScope): ATT&CK coverage gate + backlog artifact
+- operational procedures for the L1 loop in [operations/](operations/): triage SOP, escalation matrix, shift handover (template + example), ticket classification, knowledge base
 - detections exercised with Atomic Red Team runs
 - Splunk detections exercised end to end: datasets/splunk-replay/ replays
   real Mordor Windows captures (plus a labeled 4625 burst) through the
