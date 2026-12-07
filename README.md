@@ -19,8 +19,8 @@ machine with Docker; nothing here needs a second PC or a paid license.
 
 ## Screenshots
 
-Captured from the live console in October 2026. The queue counts in the
-images are from that earlier lab state; the current dataset has 14 cases.
+Captured from the live console on 07/12/2026 with the current dataset
+(14 cases).
 
 - [Case queue](screenshots/01-Case_Board.png)
 - [Case selected - process tree](screenshots/02-Case_Process_Tree.png)
@@ -30,6 +30,10 @@ images are from that earlier lab state; the current dataset has 14 cases.
 - [Detection logic](screenshots/06-Detection_Logic.png)
 - [Coverage map](screenshots/06-Coverage_Map.png)
 - [Action log](screenshots/07-Action_Log.png)
+- [Priority proposal and acceptance](screenshots/08-Priority_SLA.png)
+
+The [SOC L1 ticket pack](tickets/README.md) has the osTicket queue and ticket
+screenshots for the eight worked tickets.
 
 ## The L1 loop, as a sequence
 
