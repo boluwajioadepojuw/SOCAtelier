@@ -255,8 +255,9 @@ blue-team work from different angles:
   ARP-spoofing monitor on the local segment. Its alerts are not ingested by
   this lab.
 
-Only SigScope is integrated here. The others are separate labs; I do not
-claim they are one platform.
+SigScope is the only real automated integration (CI coverage gate).
+DomainSieve is a manual staging step into the gateway. The other tools are
+separate labs; I do not claim they are one platform.
 
 ## Data flow
 

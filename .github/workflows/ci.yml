@@ -60,7 +60,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: boluwajioadepojuw/SigScope
-          ref: e30cbc5871292331e66ba00aeb7436177d6d1e79
+          ref: 77ac3a97bd93e3b52727d14921aa3bc874e26d8f
           path: sigscope
       - uses: actions/setup-python@v5
         with:
@@ -73,6 +73,9 @@ jobs:
           sig-scope sigma-rules/ \
             --html out/sigma-coverage.html \
             --json out/sigma-summary.json \
+            --gaps out/sigma-gaps.md \
+            --backlog out/sigma-backlog.md \
+            --queries out/sigma-queries.md \
             --badge out/sigma-badge.svg \
             --min-coverage 60 --strict
       - name: Upload Sigma coverage artifacts
