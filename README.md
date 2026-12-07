@@ -2,12 +2,19 @@
 
 [![CI](https://github.com/boluwajioadepojuw/SOCAtelier/actions/workflows/ci.yml/badge.svg)](https://github.com/boluwajioadepojuw/SOCAtelier/actions/workflows/ci.yml)
 
-A home SOC lab I built to practice the L1 loop end to end: take logs in,
-find the bad stuff, work the case, write it up. Everything runs on one
-machine with Docker; nothing here needs a second PC or a paid license.
+SOCAtelier is the hub lab: telemetry comes in, detections create cases, cases
+become tickets, and the work ends as a written report. The other repositories
+plug into this one — SigScope measures the rules, DomainSieve supplies gateway
+rules, SplunkHarbor is the second SIEM on the same telemetry.
+
+The L1 loop is the point. The console exists to support the loop, not the other
+way around.
 
 ## What this is, and what it is not
 
+- It is the **hub of a home SOC**: Elastic and Kibana as the SIEM, one endpoint
+  source, one network sensor, osTicket as the ticketing system and a written
+  report as the output.
 - It is a **single-machine lab**: live captures from this Linux machine and a
   Windows VM, plus archived replay data. There are no production clients.
 - The **L1 workflow is real in the lab**: ticket-first, notes, priority and
@@ -17,37 +24,13 @@ machine with Docker; nothing here needs a second PC or a paid license.
   does not perform real containment. Those limits are listed in
   [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
 
-## Screenshots
+## How to describe it
 
-Captured from the live console on 07/12/2026 with the current dataset
-(14 cases).
-
-- [Case queue](screenshots/01-Case_Board.png)
-- [Case selected - process tree](screenshots/02-Case_Process_Tree.png)
-- [Cross-layer corroboration](screenshots/03-Cross_Layer.png)
-- [Raw events](screenshots/04-Raw_Events.png)
-- [Timeline](screenshots/05-Timeline.png)
-- [Detection logic](screenshots/06-Detection_Logic.png)
-- [Coverage map](screenshots/06-Coverage_Map.png)
-- [Action log](screenshots/07-Action_Log.png)
-- [Priority proposal and acceptance](screenshots/08-Priority_SLA.png)
-
-The [SOC L1 ticket pack](tickets/README.md) has the osTicket queue and ticket
-screenshots for the eight worked tickets.
-
-### Ticket pack evidence
-
-![osTicket queue](tickets/screenshots/osticket-queue.png)
-*osTicket queue: 14 open tickets with priority, assignee, SLA and flags.*
-
-![Phishing ticket](tickets/screenshots/osticket-phishing.png)
-*Real phishing ticket from the lab osTicket instance.*
-
-![Credential access ticket](tickets/screenshots/osticket-credential-access.png)
-*Credential-access ticket linked to CASE-012.*
-
-![NOC ticket](tickets/screenshots/osticket-shared-drive.png)
-*NOC / service desk example.*
+> "SOCAtelier è il mio laboratorio: i log entrano in Elastic, le regole
+> generano alert, gli alert diventano casi, i casi diventano ticket e report.
+> Gli altri repo si collegano lì: SigScope misura le regole, DomainSieve
+> produce regole per Suricata, IocVerdict arricchisce i casi, SplunkHarbor è
+> il secondo SIEM sugli stessi log."
 
 ## The L1 loop, as a sequence
 
@@ -69,6 +52,30 @@ sequenceDiagram
     A->>C: write the investigation report
 ```
 
+## The kernel
+
+The minimum that makes this a SOC lab, not a dashboard collection:
+
+1. SIEM up: Elasticsearch + Kibana, one endpoint enrolled
+2. One telemetry source: Sysmon on Windows or Elastic Defend/auth logs on Linux
+3. One network sensor: Suricata on mirrored traffic or replayed PCAPs
+4. 10–15 detections mapped to ATT&CK and validated with Atomic Red Team
+5. The loop proven once: alert → investigate → classify → osTicket ticket → written report
+
+This repo has grown past the kernel. That is exactly why the validation ratio
+matters more than the rule count, and why the console comes last.
+
+## The four interfaces
+
+| Interface | Repo | Status |
+| --- | --- | --- |
+| `sigma-rules/` | SigScope | **Real**: runs as the Sigma coverage gate in this repo's CI |
+| DomainSieve rules (loader: `scripts/load_domain_sieve_rules.sh`) | DomainSieve | **Staged**: validated rules go into the vm-lab Suricata rules file; the live gateway needs the VM interface |
+| `datasets/splunk-replay/` | SplunkHarbor | **Real**: the same Windows captures replay through SplunkHarbor |
+| `investigation-reports/` + alert intake | IocVerdict / ArpSieve | **Not wired**: reports exist, but IOC enrichment and ARP alerts are not ingested into cases yet |
+
+The first three are real or staged today. The fourth is the remaining wire.
+
 ## What is inside
 
 - Elasticsearch 8.17 + Kibana 8.17 as the SIEM core: 732k ECS log documents,
@@ -78,15 +85,11 @@ sequenceDiagram
 - Suricata on the gateway for network detection (lab rule SID 9000077 for
   internal RFC1918 SYN sweeps, which the stock ET ruleset ignores)
 - Sysmon (Windows) and Elastic Defend (Linux) endpoint telemetry
-- Lynx, my investigation console (FastAPI + React): case queue, process
-  trees, cross-layer timeline, hunt templates, analyst action trail, and a
-  phishing triage tab (paste headers/body, extract indicators, map to
-  MITRE - deterministic, offline)
 - osTicket as the ticketing system — the same loop a real SOC L1 works every
   day (closeout and handover templates in [docs/](docs/README.md)). Real
   osTicket setup and the API-key repair
   (the 401 that breaks ticketing): [docker/osticket/README.md](docker/osticket/README.md).
-  Ticketing and closure are **100% human**:
+  Ticketing and closure are **human-owned**:
   no bulk export, no automatic status change; the analyst owns the queue
   (see lynx/WORKFLOW.md)
 - How to triage, in simple English: [operations/TRIAGE_METHOD.md](operations/TRIAGE_METHOD.md)
@@ -104,7 +107,17 @@ sequenceDiagram
   false-positive baseline (30 benign events, 21 -> 16 hits, 3 -> 0 unwanted),
   a case worked end to end, and a benign case closed with a written reason
 
+- Lynx console (FastAPI + React), intentionally the last item: it is a
+  software project inside the lab that supports the loop above. Case queue,
+  process trees, cross-layer timeline, hunt templates, action trail and a
+  deterministic phishing triage tab.
+
 ## Detection content
+
+Validation first: 12/12 executed Atomic Red Team techniques are covered by
+rules, and 9/12 produced live behaviour detections (75%; 358 behaviours).
+The three gaps are documented. This is the headline; the rule count below is
+the library, not a coverage claim.
 
 - 97 detection rules mapped to MITRE ATT&CK: 88 Sysmon, 5 Suricata and
   4 Zeek (detection-rules/lynx-detection-rules.ndjson)
@@ -115,7 +128,8 @@ sequenceDiagram
 - detections exercised with Atomic Red Team runs
 - Splunk detections exercised end to end: datasets/splunk-replay/ replays
   real Mordor Windows captures (plus a labeled 4625 burst) through the
-  SplunkHarbor lab; all five SPL detections fire - evidence in
+  SplunkHarbor lab; the five standalone SPL detections fire, and the lab has
+  six scheduled rules - evidence in
   [datasets/splunk-replay/README.md](datasets/splunk-replay/README.md)
 
 ## Benchmark
@@ -154,6 +168,39 @@ deduplication section that maps behaviors back to their root cause.
 - All of it is a controlled simulation. No real victims, no real
   infrastructure.
 
+## Screenshots
+
+Captured from the live console on 07/12/2026 with the current dataset
+(14 cases).
+
+- [Case queue](screenshots/01-Case_Board.png)
+- [Case selected - process tree](screenshots/02-Case_Process_Tree.png)
+- [Cross-layer corroboration](screenshots/03-Cross_Layer.png)
+- [Raw events](screenshots/04-Raw_Events.png)
+- [Timeline](screenshots/05-Timeline.png)
+- [Detection logic](screenshots/06-Detection_Logic.png)
+- [Coverage map](screenshots/06-Coverage_Map.png)
+- [Action log](screenshots/07-Action_Log.png)
+- [Priority proposal and acceptance](screenshots/08-Priority_SLA.png)
+
+The [SOC L1 ticket pack](tickets/README.md) has the osTicket queue and ticket
+screenshots for the eight worked tickets.
+
+### Ticket pack evidence
+
+![osTicket queue](tickets/screenshots/osticket-queue.png)
+*osTicket queue: 14 open tickets with priority, assignee, SLA and flags.*
+
+![Phishing ticket](tickets/screenshots/osticket-phishing.png)
+*Real phishing ticket from the lab osTicket instance.*
+
+![Credential access ticket](tickets/screenshots/osticket-credential-access.png)
+*Credential-access ticket linked to CASE-012.*
+
+![NOC ticket](tickets/screenshots/osticket-shared-drive.png)
+*NOC / service desk example.*
+
+
 ## Documentation
 
 The paperwork side is in [docs/](docs/README.md): case closeout, shift handover,
@@ -173,8 +220,9 @@ python3 lynx/backend_lynx_console/server.py               # Lynx API on :8000
 cd lynx/frontend-react && npm run dev   # console on :5173
 ```
 
-The console works fully offline: case summaries and briefings are
-deterministic, no AI service required.
+Core triage, deterministic case summaries and briefings work offline without
+an AI service. The optional briefing/copilot endpoints use a local Ollama
+model and are advisory only: they never score, label or close a case.
 
 Kibana is the SIEM analyst UI for this lab: http://localhost:5601 (login
 elastic, password in lynx/.env). It has the Discover data views, KQL saved
