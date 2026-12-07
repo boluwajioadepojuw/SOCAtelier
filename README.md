@@ -161,13 +161,28 @@ searches, five dashboards and the Elastic Security alert queue used for alert
 triage. See [docker/elastic/README.md](docker/elastic/README.md) for the data
 views, saved searches, snapshots and retention.
 
-## Related projects
+## Related projects (separate repos)
 
-- [SigScope](https://github.com/boluwajioadepojuw/SigScope) - ATT&CK coverage gate for the Sigma rules in sigma-rules/ (runs in this repo's CI)
-- [SplunkHarbor](https://github.com/boluwajioadepojuw/SplunkHarbor) - Splunk ingestion lab for the same Windows telemetry
-- [IocVerdict](https://github.com/boluwajioadepojuw/IocVerdict) - IOC enrichment for the indicators these cases surface
-- [DomainSieve](https://github.com/boluwajioadepojuw/DomainSieve) - NRD feed to Suricata rules on the gateway
-- [ArpSieve](https://github.com/boluwajioadepojuw/ArpSieve) - ARP spoofing detection on the local segment
+These are separate repositories, not one product. They cover the same
+blue-team work from different angles:
+
+- [SigScope](https://github.com/boluwajioadepojuw/SigScope) - ATT&CK coverage
+  gate for the 29 Sigma rules in this repo. This is the one real integration:
+  it runs in this repo's CI.
+- [SplunkHarbor](https://github.com/boluwajioadepojuw/SplunkHarbor) - a separate
+  Splunk lab with the same detection and triage discipline. Cross-SIEM
+  comparison, not a shared deployment.
+- [IocVerdict](https://github.com/boluwajioadepojuw/IocVerdict) - separate IOC
+  enrichment and scoring tool. It could feed an intel panel, but today it is
+  not wired into the console.
+- [DomainSieve](https://github.com/boluwajioadepojuw/DomainSieve) - separate
+  NRD feed to Suricata rules pipeline. Network detection content for the same
+  kind of lab.
+- [ArpSieve](https://github.com/boluwajioadepojuw/ArpSieve) - separate
+  ARP-spoofing monitor on the local segment.
+
+Only SigScope is integrated here. The others are separate labs; I do not
+claim they are one platform.
 
 ## Data flow
 
@@ -182,15 +197,16 @@ flowchart LR
     G --> CAS[(lynx-cases)]
     CAS --> LYNX[Lynx console - FastAPI + React]
     LYNX --> R[written investigation report]
-    LYNX --> T[osTicket alert-to-ticket bridge]
+    LYNX --> T[osTicket ticket - opened manually, ticket-first]
 ```
 
 1. Two independent telemetry paths land in Elasticsearch: endpoint (Sysmon
    on Windows, Elastic Defend on Linux) and network (Suricata EVE JSON).
 2. The detector turns raw events into behaviors; the grouper bundles them
    into cases.
-3. The console is where triage happens, and the reports and tickets are
-   the written output of that triage.
+3. The console is where triage happens. The analyst opens the osTicket
+   ticket manually (ticket-first), writes the notes and either closes with a
+   reason or escalates with a handoff pack; the reports are the written output.
 
 ## Troubleshooting
 
