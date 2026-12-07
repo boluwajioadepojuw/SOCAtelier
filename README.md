@@ -95,7 +95,7 @@ sequenceDiagram
 - 97 detection rules mapped to MITRE ATT&CK: 88 Sysmon, 5 Suricata and
   4 Zeek (detection-rules/lynx-detection-rules.ndjson)
 - 29 Sigma rules, portable versions of the same detections (sigma-rules/),
-  checked in CI by [SigScope](https://github.com/boluwajioadepojuw/SigScope): ATT&CK coverage gate + backlog artifact
+  checked in CI by [SigScope](https://github.com/boluwajioadepojuw/SigScope): ATT&CK coverage gate + JSON/HTML/badge artifact
 - operational procedures for the L1 loop in [operations/](operations/): triage SOP, escalation matrix, shift handover (template + example), ticket classification, knowledge base
 - SOC L1 ticket pack in [tickets/](tickets/): 8 triage tickets, 3 closeouts, an escalation pack, a shift handover, a daily report and KPI definitions
 - detections exercised with Atomic Red Team runs
