@@ -18,6 +18,9 @@ This is a lab. Read this before presenting it as production experience.
 - No real containment: no host isolation, no firewall change, no EDR response
   action. Containment steps in reports are documented decisions, not executed
   production actions.
+- Historical tickets and reports may cite severity or risk values from before
+  the 07/12/2026 reconciliation. The case documents and action log hold the
+  corrected values; old tickets are not silently rewritten.
 - Procedure steps in the briefing panel are guidance. Clicking one opens the
   matching view; it does not execute the step. Every real action (assign, note,
   ticket, escalate, close) is a separate human action recorded in the action

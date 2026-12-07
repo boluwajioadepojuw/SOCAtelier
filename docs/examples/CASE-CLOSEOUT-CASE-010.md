@@ -10,7 +10,7 @@
 | Case closed (UTC) | 28/11/2026 00:06:49 |
 | Analyst on closure | boluwaji |
 | Host | win-soc-01 |
-| Severity / risk | MEDIUM / 725 |
+| Severity / risk | MEDIUM / 1,450 |
 | Data origin | not recorded on the case |
 | Priority confirmation | not recorded (closed before priority confirmation was implemented) |
 | MITRE technique | not recorded |
@@ -18,7 +18,7 @@
 ## 1. What was alerted
 
 Lynx grouped 23 behaviours in the 07:26-07:29 window on win-soc-01 under
-EXECUTION and DISCOVERY tactics, highest severity MEDIUM, risk score 725.
+EXECUTION and DISCOVERY tactics, highest severity MEDIUM, risk score 1,450.
 
 Case summary as stored:
 
@@ -79,7 +79,14 @@ No containment action is recorded on the case.
 The ticket is closed but the evidence the closure note refers to is not in the
 ticket thread.
 
-## 7. Evidence
+## 7. Record correction
+
+On 07/12/2026 the case risk was recomputed from its 23 behaviour records:
+725 -> 1,450. The original osTicket ticket body still shows 725 because that
+is the historical ticket. The case document, this closeout and the action log
+now show the corrected value. See [DATA_QUALITY](../DATA_QUALITY.md).
+
+## 8. Evidence
 
 - Case: CASE-010
 - Ticket: osTicket #503645

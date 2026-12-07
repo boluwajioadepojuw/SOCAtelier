@@ -29,6 +29,9 @@ ES_PASS = os.environ.get("ES_PASS", "")
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 BUNDLE = ROOT / "datasets" / "bundle"
+QUALITY_DIR = ROOT / "lynx" / "quality"
+sys.path.insert(0, str(QUALITY_DIR))
+from case_metrics import compute_aggregate  # noqa: E402
 
 RAW_INDEX = "lynx-raw-evidence"
 NDR_INDEX = "filebeat-lynx-archive"
@@ -127,6 +130,22 @@ def main() -> int:
     es = Elasticsearch(ES_URL, basic_auth=(ES_USER, ES_PASS), request_timeout=60)
 
     cases = load(BUNDLE / "cases.json.gz").get("cases", [])
+    # Imported case documents can carry stale severity/risk from an older
+    # export. Recompute from the behaviours that ship in the same bundle so a
+    # fresh import cannot reintroduce the inconsistency.
+    for case in cases:
+        cid = case.get("case_id")
+        beh_path = BUNDLE / "behaviors" / f"{cid}.json.gz"
+        if not beh_path.exists():
+            print(f"  [warn] {cid}: no behaviour file, keeping imported case fields")
+            continue
+        behaviours = load(beh_path).get("behaviors", [])
+        if behaviours:
+            aggregate = compute_aggregate(behaviours)
+            case.update(aggregate)
+            print(f"  {cid}: recomputed {aggregate['highest_severity']} / risk {aggregate['risk_score']}")
+        else:
+            print(f"  [warn] {cid}: empty behaviour file, keeping imported case fields")
     actions = load(BUNDLE / "actions.json.gz").get("actions", [])
     ok, err = bulk_create(es, "lynx-cases", cases, lambda d: d["case_id"])
     print(f"cases: {ok} written, {err} already present")
