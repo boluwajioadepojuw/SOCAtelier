@@ -23,6 +23,8 @@ way around.
 - It is **not a production SOC**, not a multi-client managed service, and it
   does not perform real containment. Those limits are listed in
   [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md).
+- Some code, tests and documentation were produced with AI assistance and then
+  reviewed, tested and corrected. The lab data and lab decisions are real.
 
 ## How to describe it
 
