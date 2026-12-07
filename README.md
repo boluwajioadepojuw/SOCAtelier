@@ -35,6 +35,20 @@ Captured from the live console on 07/12/2026 with the current dataset
 The [SOC L1 ticket pack](tickets/README.md) has the osTicket queue and ticket
 screenshots for the eight worked tickets.
 
+### Ticket pack evidence
+
+![osTicket queue](tickets/screenshots/osticket-queue.png)
+*osTicket queue: 14 open tickets with priority, assignee, SLA and flags.*
+
+![Phishing ticket](tickets/screenshots/osticket-phishing.png)
+*Real phishing ticket from the lab osTicket instance.*
+
+![Credential access ticket](tickets/screenshots/osticket-credential-access.png)
+*Credential-access ticket linked to CASE-012.*
+
+![NOC ticket](tickets/screenshots/osticket-shared-drive.png)
+*NOC / service desk example.*
+
 ## The L1 loop, as a sequence
 
 ```mermaid

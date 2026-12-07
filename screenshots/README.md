@@ -17,3 +17,14 @@ Captured from the live console on 07/12/2026 with the current dataset
 
 The osTicket queue and ticket screenshots are in
 [tickets/README.md](../tickets/README.md).
+
+## Ticket pack evidence
+
+The [SOC L1 ticket pack](../tickets/README.md) carries the osTicket screenshots:
+
+| File | What it shows |
+| --- | --- |
+| [osticket-queue.png](../tickets/screenshots/osticket-queue.png) | osTicket queue with priority, assignee and SLA |
+| [osticket-phishing.png](../tickets/screenshots/osticket-phishing.png) | Phishing ticket |
+| [osticket-credential-access.png](../tickets/screenshots/osticket-credential-access.png) | Credential-access ticket |
+| [osticket-shared-drive.png](../tickets/screenshots/osticket-shared-drive.png) | NOC / service desk ticket |
