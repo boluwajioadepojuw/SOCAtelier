@@ -179,10 +179,11 @@ blue-team work from different angles:
   enrichment and scoring tool. It could feed an intel panel, but today it is
   not wired into the console.
 - [DomainSieve](https://github.com/boluwajioadepojuw/DomainSieve) - separate
-  NRD feed to Suricata rules pipeline. Network detection content for the same
-  kind of lab.
+  NRD feed to Suricata rules pipeline. It is not loaded by this lab's gateway
+  and is not integrated here.
 - [ArpSieve](https://github.com/boluwajioadepojuw/ArpSieve) - separate
-  ARP-spoofing monitor on the local segment.
+  ARP-spoofing monitor on the local segment. Its alerts are not ingested by
+  this lab.
 
 Only SigScope is integrated here. The others are separate labs; I do not
 claim they are one platform.
